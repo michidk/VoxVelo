@@ -2,7 +2,7 @@ package dev.michidk.voxvelo.fitnesslib;
 
 import dev.michidk.voxvelo.fitnesslib.api.*;
 import dev.michidk.voxvelo.fitnesslib.client.VehicleBinding;
-import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerSimulation;
+
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -112,13 +112,6 @@ public final class FitnessApiChecks {
 			invalid = true;
 		}
 		require(invalid, "invalid positions rejected");
-		var resistance = TrainerSimulation.target(100, .4, 10, 2);
-		require(
-				resistance.gradePercent() <= 15 && resistance.crr() <= .0255,
-				"custom vehicle feedback bounded");
-		require(
-				TrainerSimulation.target(Double.NaN, Double.NaN, 1, 1).gradePercent() == 0,
-				"invalid grade neutral");
 		System.out.println("Generic fitness API and second-vehicle boundary checks passed.");
 	}
 

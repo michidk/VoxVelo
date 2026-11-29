@@ -21,14 +21,13 @@ public final class FitnessRuntime {
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	private static FitnessRuntime instance;
 	public final FitnessConfig config = FitnessConfig.load();
-	public final BluetoothManager bluetooth = new BluetoothManager(new BtleplugBackend());
-	public final FtmsClient ftms = new FtmsClient(bluetooth, DeviceClient.GAME_THREAD);
-	public final PowerMeterClient powerMeter =
-			new PowerMeterClient(bluetooth, DeviceClient.GAME_THREAD);
-	public final HeartRateClient heartRate =
-			new HeartRateClient(bluetooth, DeviceClient.GAME_THREAD);
-	public final BluetoothDevices bluetoothDevices = new BluetoothDevices(bluetooth, DeviceClient.GAME_THREAD, config, ftms, powerMeter, heartRate);
-	public final ObcClient obc = new ObcClient(bluetooth, DeviceClient.GAME_THREAD);
+	public final dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink trainerLink = new dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink();
+	public final BluetoothManager bluetooth = new BluetoothManager(trainerLink);
+	public final FtmsClient ftms = new FtmsClient(trainerLink);
+	public final PowerMeterClient powerMeter = new PowerMeterClient(trainerLink);
+	public final HeartRateClient heartRate = new HeartRateClient(trainerLink);
+	public final BluetoothDevices bluetoothDevices = new BluetoothDevices(trainerLink, config, ftms, powerMeter, heartRate);
+	public final ObcClient obc = new ObcClient(trainerLink);
 	public final TrainerFeedback trainerFeedback = new TrainerFeedback(this);
 	public final RideRecorder rideRecorder = new RideRecorder(this);
 	public final VehicleRegistry vehicles = new VehicleRegistry();
@@ -70,18 +69,18 @@ public final class FitnessRuntime {
 	}
 
 	public void tick(Minecraft client) {
-		bluetooth.tick();
+		trainerLink.tick();
 		if (client.level != null) {
 			bluetoothDevices.tick();
-			obc.tick(config);
 		}
+		obc.tick(config);
 		ObcMenuNavigation.tick(client, obc);
 		TrainerTelemetry trainer = ftms.freshTelemetry();
-		Integer power = PowerPreference.watts(powerMeter.freshReading(), trainer);
-		Integer heart = HeartRatePreference.bpm(heartRate.freshReading(), trainer);
+		Integer power = trainerLink.powerWatts();
+		Integer heart = trainerLink.heartRateBpm();
 		int shifts = obc.controls().consumeShifts();
-		while (FitnessKeys.SHIFT_UP.consumeClick()) shifts++;
-		while (FitnessKeys.SHIFT_DOWN.consumeClick()) shifts--;
+		while (FitnessKeys.SHIFT_UP.consumeClick()) trainerLink.shift(1);
+		while (FitnessKeys.SHIFT_DOWN.consumeClick()) trainerLink.shift(-1);
 		int gear = obc.controls().consumeGearSet();
 		Double rawAngle = obc.isConnected() ? obc.controls().steeringAngleDegrees() : null;
 		double angle = rawAngle == null ? obc.controls().steering() * 63 : rawAngle;
@@ -164,9 +163,9 @@ public final class FitnessRuntime {
 			config.save();
 		} finally {
 			try {
-				obc.shutdown();
+				obc.disconnect();
 			} finally {
-				bluetooth.shutdown();
+				trainerLink.close();
 			}
 		}
 		LOGGER.info("Fitness services stopped");

@@ -5,7 +5,7 @@ import dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.ConnectionState;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.DeviceClient;
 import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerTelemetry;
-import dev.michidk.voxvelo.fitnesslib.client.powermeter.PowerMeterReading;
+
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
@@ -44,9 +44,9 @@ public final class FitnessStatus {
 
 	public static Component telemetryLine(FitnessRuntime ctx) {
 		TrainerTelemetry telemetry = ctx.ftms.freshTelemetry();
-		PowerMeterReading meter = ctx.powerMeter.freshReading();
-		Integer power = PowerPreference.watts(meter, telemetry);
-		Integer heartRate = HeartRatePreference.bpm(ctx.heartRate.freshReading(), telemetry);
+
+		Integer power = ctx.trainerLink.powerWatts();
+		Integer heartRate = ctx.trainerLink.heartRateBpm();
 		if (telemetry == null && power == null && heartRate == null) {
 			return Component.translatable("voxvelo_fitness_lib.config.telemetry", "--", "--", "--");
 		}

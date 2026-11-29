@@ -2,7 +2,7 @@ package dev.michidk.voxvelo.fitnesslib.client.ride;
 
 import dev.michidk.voxvelo.fitnesslib.api.VehicleTelemetry;
 import dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime;
-import dev.michidk.voxvelo.fitnesslib.client.fitness.HeartRatePreference;
+
 import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerTelemetry;
 import net.minecraft.client.Minecraft;
 
@@ -40,7 +40,7 @@ public void tick(Minecraft client) {
 		int cadence = telemetry != null && telemetry.cadenceRpm() != null
 			? (int) Math.round(Math.max(0, Math.min(254, telemetry.cadenceRpm())))
 			: (int) Math.round(bike.cadenceRpm());
-		Integer measured = HeartRatePreference.bpm(this.ctx.heartRate.freshReading(), telemetry);
+		Integer measured = this.ctx.trainerLink.heartRateBpm();
 		int heartRate = measured != null ? measured : RideSample.NO_HEART_RATE;
 		this.session.capture(bike.position(), client.level.dimension().identifier().toString(), bike.speedMps(),
 			(int) Math.round(Math.max(0, bike.powerWatts())), cadence, heartRate,
