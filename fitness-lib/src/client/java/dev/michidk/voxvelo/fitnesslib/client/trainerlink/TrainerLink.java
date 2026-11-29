@@ -19,6 +19,7 @@ public final class TrainerLink implements AutoCloseable {
 	private final JsonObject[] devices = new JsonObject[4];
 	private final List<JsonObject> events = new ArrayList<>();
 	private String settings = "";
+	private String gears = "";
 
 	public TrainerLink() {
 		for (int offset : new int[] {40, 48, 56, 64, 96, 112, 120}) this.snapshot.putDouble(offset, Double.NaN);
@@ -57,6 +58,7 @@ public final class TrainerLink implements AutoCloseable {
 	public boolean discovering() { return this.snapshot.get(2) != 0; }
 	public String reason() { return this.reason; }
 	public JsonObject selected(int role) { return this.devices[role]; }
+	public int gear() { return this.snapshot.getInt(72); }
 	public void shift(int delta) { command("tl_shift", delta); }
 	public Integer powerWatts() { double v = value(40); return Double.isFinite(v) ? (int) v : null; }
 	public Integer heartRateBpm() { double v = value(64); return Double.isFinite(v) ? (int) v : null; }
@@ -86,12 +88,21 @@ public final class TrainerLink implements AutoCloseable {
 	public String diagnostics() { return this.nativeApi == null ? "null" : this.nativeApi.json("tl_diagnostics"); }
 
 	public void settings(FitnessConfig config) {
+		FitnessConfig.validateGears(config.virtualGearRatios, config.virtualStartingGear);
+		JsonObject gears = new JsonObject();
+		gears.add("ratios", new Gson().toJsonTree(config.virtualGearRatios));
+		gears.addProperty("starting_gear", config.virtualStartingGear);
+		String gearJson = gears.toString();
+		if (this.nativeApi != null && !gearJson.equals(this.gears)) {
+			this.nativeApi.gears(gearJson);
+			this.gears = gearJson;
+		}
 		try (Arena arena = Arena.ofConfined()) {
 			MemorySegment data = arena.allocate(32, 8);
 			data.set(ValueLayout.JAVA_BYTE, 0, (byte) (config.trainerResistanceEnabled ? 1 : 0));
 			data.set(ValueLayout.JAVA_BYTE, 1, (byte) (config.virtualShiftingEnabled ? 1 : 0));
 			data.set(ValueLayout.JAVA_BYTE, 2, (byte) (config.autoConnectBluetooth || config.obcAutoConnect ? 1 : 0));
-			data.set(ValueLayout.JAVA_BYTE, 3, (byte) config.virtualGearRange.ordinal());
+			data.set(ValueLayout.JAVA_BYTE, 3, (byte) config.trainerControlMode.ordinal());
 			data.set(ValueLayout.JAVA_DOUBLE, 8, config.trainerResistanceIntensity);
 			data.set(ValueLayout.JAVA_DOUBLE, 16, config.trainerGradeSmoothingSeconds);
 			data.set(ValueLayout.JAVA_DOUBLE, 24, config.trainerWheelCircumferenceM);

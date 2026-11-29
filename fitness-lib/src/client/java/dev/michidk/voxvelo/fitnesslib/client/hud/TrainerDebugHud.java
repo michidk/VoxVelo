@@ -23,16 +23,15 @@ public final class TrainerDebugHud implements HudElement {
 		Minecraft mc = Minecraft.getInstance();
 		if (!this.ctx.config.trainerDebugHudEnabled || mc.player == null || mc.level == null) return;
 		List<String> lines = new ArrayList<>();
-		lines.add("Trainer debug | FTMS SIM (0x11)");
+		lines.add("Trainer debug | selected " + this.ctx.config.trainerControlMode);
 		lines.add(this.ctx.ftms.deviceName() + " | " + this.ctx.ftms.state());
 		var vehicle = this.ctx.telemetry();
 		lines.add("Resistance: " + (this.ctx.config.trainerResistanceEnabled ? "ON" : "OFF")
 			+ " | riding: " + (vehicle != null ? "yes" : "no"));
 		if (vehicle != null) {
 			lines.add(format("Road: %+.2f%% | intensity %.2fx", vehicle.gradient() * 100, this.ctx.config.trainerResistanceIntensity));
-			lines.add(format("Virtual gear: %.2f | range %s %.2f-%.2f | %s", vehicle.virtualGearRatio(), this.ctx.config.virtualGearRange,
-				this.ctx.config.virtualGearRange.lowest, this.ctx.config.virtualGearRange.highest,
-				this.ctx.config.virtualShiftingEnabled ? "ON" : "OFF"));
+			lines.add(format("Virtual gear: %d/%d | ratio %.2f | %s", this.ctx.trainerLink.gear(), this.ctx.config.virtualGearRatios.size(),
+				this.ctx.trainerLink.value(80), this.ctx.config.virtualShiftingEnabled ? "ON" : "OFF"));
 		}
 		lines.add("TrainerLink: " + this.ctx.trainerLink.diagnostics());
 		List<FormattedCharSequence> wrapped = new ArrayList<>();

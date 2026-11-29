@@ -112,7 +112,7 @@ You can also download each mod on CurseForge:
 - **Cycling statistics:** Distance Cycled and Time on a Bicycle in the vanilla statistics screen.
 - **Fitness add-on:**
   - Smart trainers (Bluetooth FTMS) as propulsion, plus an optional power meter and heart rate sensor.
-  - Trainer resistance follows the terrain and the surface, with 12 virtual gears (virtual shifting).
+  - Trainer resistance follows the terrain and the surface, with configurable virtual gears.
   - OpenBikeControl steering, braking and shifting over the network (mDNS) or Bluetooth LE.
   - Hands-free road following with LEFT / RIGHT prompts at junctions.
   - Riding HUD, heart rate graph and a server-wide rider stats overlay.
@@ -309,24 +309,35 @@ change the rolling resistance. *Trainer Settings...* has:
 
 - *Resistance* on/off and *Intensity* (0–200%). Grades are clamped to -10% .. +15%.
 - *Slope Window* (10–40 blocks): how far ahead and behind the grade is averaged, so steps blend into a smooth hill.
-- *Virtual Shifting* (on by default): leave the real bike in one gear and shift through 12 virtual gears with
-  `X` / `Z` or OpenBikeControl. Measured cadence, the virtual gear and *Wheel circumference* determine virtual
-  road speed and power. Measured trainer speed converts that power to resistance, independently of the real
-  cassette gear. Without cadence or moving speed telemetry, shifting is inactive and the plain road target
-  applies. The debug HUD reports this state.
+- *Virtual gearing mode*: SIM is the default. It converts virtual road power to FTMS slope using measured trainer
+  speed, after subtracting rolling and aerodynamic load the trainer already applies. ERG sends the same power as a
+  target wattage that changes with cadence, gear and terrain. The mode is saved as `trainerControlMode`.
+- *Virtual Shifting* (on by default): leave the real bike in one gear and shift with `X` / `Z` or OpenBikeControl.
+  Edit the comma-separated ratios, easiest to hardest, select a starting gear and click *Apply gears*. Configuration
+  uses `virtualGearRatios` and `virtualStartingGear`. Lists contain 1 to 64 strictly increasing finite ratios in
+  0.1..100. The starting gear is one-based. Old gear-range presets migrate to explicit ratios.
+- Measured cadence, virtual ratio and *Wheel circumference* determine road power in both modes. SIM needs measured
+  trainer speed to solve equivalent slope; otherwise it sends plain terrain. ERG requests minimum load when cadence
+  is missing or stale. Trainer feature bits and advertised ERG power limits are checked before activation.
+- Live status distinguishes the saved mode from an acknowledged active mode. If unsupported, choose the other mode
+  or a compatible FTMS trainer. TrainerLink neutralizes the previous load and never silently changes the selection.
+
+Structured workouts are separate from dynamic virtual-gearing ERG. A host that supplies a workout power target owns
+control exclusively until it clears that target. Road updates resume afterwards. VoxVelo does not include a workout
+scheduler. Minecraft bike gears continue to control game physics; TrainerLink's configured gears control hardware load.
 
 If climbs feel too hard or too easy on your trainer, adjust *Intensity*.
 
 For troubleshooting, enable **Trainer debug HUD** in **Trainer Settings** or **HUD & Rider Stats**.
-It is off by default and appears at the top left. It shows requested SIM grade and rolling resistance,
+It is off by default and appears at the top left. It shows requested mode, control owner, grade or power targets,
 the last Bluetooth write, the last trainer-accepted target, command/reply bytes, errors, retry timing,
 gear ratios and trainer telemetry. A Bluetooth write alone does not confirm that the trainer accepted
 a command. Missing or refused FTMS responses are reported and retried instead of being treated as success.
 An accepted SIM command confirms protocol acceptance, not a measured change in pedal resistance.
 
 The control sequence is FTMS Request Control (0x00), Start/Resume (0x07), then Indoor Bike Simulation
-Parameters (0x11), with matching control-point indications (0x80). SIM sends grade, rolling resistance
-and aerodynamic coefficients; it does not set an ERG wattage target. The generic sequence and packet
+Parameters (0x11) in SIM or Set Target Power (0x05) in ERG, with matching control-point indications (0x80). SIM sends grade, rolling resistance
+and aerodynamic coefficients; ERG sends the dynamic virtual road power. The generic sequence and packet
 layout were cross-checked against [QDomyos-Zwift's FTMS implementation](https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/ftmsbike/ftmsbike.cpp).
 Its [Wahoo implementation](https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/wahookickrsnapbike/wahookickrsnapbike.cpp)
 also uses proprietary simulation and gearing commands; those are separate from the generic FTMS path used here.
@@ -444,7 +455,7 @@ The VoxVelo Bikes jar bundles no third-party code.
 
 | Library | Version | Licence | Used for |
 |---|---|---|---|
-| TrainerLink, external native library, currently a local sibling project | ABI 1 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
+| TrainerLink, external native library, currently a local sibling project | ABI 2 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
 
 Minecraft is a trademark of Mojang AB. VoxVelo is not affiliated with Mojang or Microsoft.
 
@@ -534,7 +545,7 @@ controller action bindings, HUDs and ride exports. The Java classes named `FtmsC
 and `PowerMeterClient` are views of the native engine, so they do not open their own device connections.
 
 The external project is not published yet. This branch expects a sibling `../trainerlink` workspace,
-currently based on local commit `73f1866`. It deliberately has no remote dependency or release download.
+currently based on local commit `9a1c73a` on `feat/control-modes` (TrainerLink ABI 2). It deliberately has no remote dependency or release download.
 This PR is for reviewing the integration before TrainerLink is pushed.
 
 ```sh

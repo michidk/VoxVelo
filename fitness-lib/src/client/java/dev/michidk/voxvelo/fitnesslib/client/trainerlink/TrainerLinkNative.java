@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Java FFM binding to TrainerLink ABI 1. Calls copy their input before returning. */
+/** Java FFM binding to TrainerLink ABI 2. Calls copy their input before returning. */
 @SuppressWarnings("restricted")
 public final class TrainerLinkNative implements AutoCloseable {
 	private final Map<String, MethodHandle> calls = new HashMap<>();
@@ -21,7 +21,7 @@ public final class TrainerLinkNative implements AutoCloseable {
 		Linker linker = Linker.nativeLinker();
 		bind(linker, library, "tl_abi_version", ValueLayout.JAVA_INT);
 		bind(linker, library, "tl_snapshot_size", ValueLayout.JAVA_LONG);
-		if ((int) call("tl_abi_version") != 1 || (long) call("tl_snapshot_size") != 128)
+		if ((int) call("tl_abi_version") != 2 || (long) call("tl_snapshot_size") != 128)
 			throw new IOException("Incompatible TrainerLink ABI or snapshot layout");
 		bind(linker, library, "tl_create", ValueLayout.ADDRESS, ValueLayout.JAVA_INT);
 		bind(linker, library, "tl_destroy", null, ValueLayout.ADDRESS);
@@ -36,6 +36,8 @@ public final class TrainerLinkNative implements AutoCloseable {
 		bind(linker, library, "tl_stop_scan", null, ValueLayout.ADDRESS);
 		for (String name : new String[] {"tl_set_settings", "tl_set_ride"})
 			bind(linker, library, name, null, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
+		bind(linker, library, "tl_set_gears", ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
+		bind(linker, library, "tl_set_workout_power", ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE);
 		bind(linker, library, "tl_set_external_ratio", null, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE);
 		bind(linker, library, "tl_shift", null, ValueLayout.ADDRESS, ValueLayout.JAVA_INT);
 		bind(linker, library, "tl_set_app", ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
@@ -65,6 +67,13 @@ public final class TrainerLinkNative implements AutoCloseable {
 		try (Arena arena = Arena.ofConfined()) {
 			int result = (int) call(command, this.engine, (byte) role, json == null ? MemorySegment.NULL : arena.allocateFrom(json));
 			if (result != 0) throw new IllegalArgumentException("Invalid TrainerLink device or role");
+		}
+	}
+
+	public void gears(String json) {
+		try (Arena arena = Arena.ofConfined()) {
+			if ((int) call("tl_set_gears", this.engine, arena.allocateFrom(json)) != 0)
+				throw new IllegalArgumentException("TrainerLink rejected gear configuration");
 		}
 	}
 

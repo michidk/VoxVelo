@@ -320,5 +320,21 @@
 	"voxvelo_fitness_lib.trainerlink.error.missing_service": "This device does not support the selected role.",
 	"voxvelo_fitness_lib.trainerlink.error.lost": "Connection lost.",
 	"voxvelo_fitness_lib.trainerlink.error.closed": "Connection closed.",
-	"voxvelo_fitness_lib.trainerlink.error.unavailable": "TrainerLink could not open Bluetooth."
+	"voxvelo_fitness_lib.trainerlink.error.unavailable": "TrainerLink could not open Bluetooth.",
+	"voxvelo_fitness_lib.config.control_mode": "Virtual gearing mode",
+	"voxvelo_fitness_lib.config.control_mode.tip": "SIM translates virtual road power into trainer slope. ERG sends dynamic power based on cadence, gear and terrain. This is separate from structured workouts, which own control until cleared.",
+	"voxvelo_fitness_lib.control_mode.sim": "SIM",
+	"voxvelo_fitness_lib.control_mode.erg": "ERG (dynamic)",
+	"voxvelo_fitness_lib.control.waiting": "Connect a trainer to check control capabilities. No mode is active.",
+	"voxvelo_fitness_lib.control.checking": "Checking trainer control capabilities. No mode is active yet.",
+	"voxvelo_fitness_lib.control.unsupported": "%s unavailable. Choose a supported mode or connect an FTMS trainer with this capability and valid power limits. Control is inactive.",
+	"voxvelo_fitness_lib.control.active": "%s acknowledged by trainer. Virtual road owns control.",
+	"voxvelo_fitness_lib.control.workout": "Workout owns %s control. Virtual road control resumes when the workout ends.",
+	"voxvelo_fitness_lib.control.ready": "Mode supported. Waiting for an acknowledged target; check trainer debug for errors.",
+	"voxvelo_fitness_lib.config.gear_ratios": "Virtual ratios (easiest to hardest, comma separated)",
+	"voxvelo_fitness_lib.config.gear_ratios.tip": "Enter 1 to 64 strictly increasing ratios between 0.1 and 100, then choose a starting gear and apply. Minecraft bike gears remain independent.",
+	"voxvelo_fitness_lib.config.starting_gear": "Starting gear (1 is easiest)",
+	"voxvelo_fitness_lib.config.apply_gears": "Apply gears",
+	"voxvelo_fitness_lib.config.gears_applied": "Gears saved. The selected starting gear is applied when configuration changes.",
+	"voxvelo_fitness_lib.config.gears_invalid": "Gears not saved. Use 1 to 64 increasing finite ratios in 0.1..100 and a starting gear between 1 and the gear count."
 }

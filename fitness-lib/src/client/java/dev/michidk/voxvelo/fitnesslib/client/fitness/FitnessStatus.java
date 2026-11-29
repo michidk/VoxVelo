@@ -18,6 +18,23 @@ public final class FitnessStatus {
 		return deviceStatus("voxvelo_fitness_lib.config.trainer", "voxvelo_fitness_lib.config.trainer.none", ctx.ftms, ctx.config.preferredTrainerName);
 	}
 
+	/** Shows acknowledged control separately from a saved selection, with actionable capability feedback. */
+	public static Component trainerControlStatus(FitnessRuntime ctx) {
+		String raw = ctx.trainerLink.diagnostics();
+		if (raw == null || raw.equals("null")) return Component.translatable("voxvelo_fitness_lib.control.waiting");
+		var state = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+		if (!state.get("selected_mode").getAsString().equalsIgnoreCase(ctx.config.trainerControlMode.name()))
+			return Component.translatable("voxvelo_fitness_lib.control.checking");
+		String support = state.get("support").getAsString();
+		if (support.equals("initialising")) return Component.translatable("voxvelo_fitness_lib.control.checking");
+		if (support.equals("unsupported")) return Component.translatable("voxvelo_fitness_lib.control.unsupported", ctx.config.trainerControlMode.label());
+		if (!state.get("active_mode").isJsonNull()) {
+			String key = state.get("owner").getAsString().equals("workout") ? "workout" : "active";
+			return Component.translatable("voxvelo_fitness_lib.control." + key, state.get("active_mode").getAsString().toUpperCase(Locale.ROOT));
+		}
+		return Component.translatable("voxvelo_fitness_lib.control.ready");
+	}
+
 	public static Component obcStatus(FitnessRuntime ctx) {
 		return deviceStatus("voxvelo_fitness_lib.config.obc.status", "voxvelo_fitness_lib.config.obc.none", ctx.obc, ctx.config.obcPreferredName);
 	}

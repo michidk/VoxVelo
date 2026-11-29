@@ -22,7 +22,7 @@ README.md describes the features; this file is for working on the code.
   referenced from `main`; dedicated servers load without it.
 - Translations live in `<module>/src/main/resources/assets/<mod id>/lang/en_us.json`. A control's tooltip
   is its label key plus `.tip` (see `Tips.of`).
-- TrainerLink is an external Rust project at `../trainerlink`, packed into `fitness-lib`. Override with
+- TrainerLink ABI 2 is an external Rust project at `../trainerlink`, packed into `fitness-lib`. Override with
   `-PtrainerLinkDir=<dir>` or use `-PtrainerLinkNatives=<dir>` for prebuilt platform libraries. Without
   either, the jar builds and hardware is unavailable. Release builds require TrainerLink.
 - Verification programs for all modules live in `src/verification/java` and run as Gradle `verify*` tasks.
