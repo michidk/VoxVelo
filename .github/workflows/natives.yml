@@ -1,0 +1,67 @@
+name: VeloCore native libraries
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: windows-x86_64, os: windows-2022, target: x86_64-pc-windows-msvc, file: velocore.dll }
+          - { platform: windows-aarch64, os: windows-2022, target: aarch64-pc-windows-msvc, file: velocore.dll }
+          - { platform: linux-x86_64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, file: libvelocore.so }
+          - { platform: linux-aarch64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, file: libvelocore.so }
+          - { platform: macos-x86_64, os: macos-15, target: x86_64-apple-darwin, file: libvelocore.dylib }
+          - { platform: macos-aarch64, os: macos-15, target: aarch64-apple-darwin, file: libvelocore.dylib }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read pinned VeloCore revision
+        id: velocore
+        shell: bash
+        run: |
+          revision=$(sed -n 's/^velocore_revision=//p' gradle.properties)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid VeloCore revision'; exit 1; }
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: michidk/velocore
+          ref: ${{ steps.velocore.outputs.revision }}
+          path: .velocore
+      - name: Check generated bindings and bundled licenses match the pin
+        shell: bash
+        run: |
+          diff -r .velocore/bindings/java fitness-lib/src/client/generated/java
+          diff .velocore/LICENSE fitness-lib/src/main/resources/META-INF/licenses/velocore-LICENSE.txt
+          diff .velocore/THIRD-PARTY.txt fitness-lib/src/main/resources/META-INF/licenses/velocore-THIRD-PARTY.txt
+      - name: Install Linux Bluetooth build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: .velocore
+          key: ${{ matrix.target }}
+      - name: Build native library
+        shell: bash
+        run: |
+          cargo build --locked --release --manifest-path .velocore/Cargo.toml -p velocore-ffi --target ${{ matrix.target }}
+          native_output=$(cargo metadata --no-deps --format-version 1 --manifest-path .velocore/Cargo.toml | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+          if [ "$RUNNER_OS" = Windows ]; then native_output=$(cygpath -u "$native_output"); fi
+          mkdir -p "build/velocore-natives/${{ matrix.platform }}"
+          cp "$native_output/${{ matrix.target }}/release/${{ matrix.file }}" "build/velocore-natives/${{ matrix.platform }}/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: velocore-${{ matrix.platform }}
+          path: build/velocore-natives/
+          if-no-files-found: error

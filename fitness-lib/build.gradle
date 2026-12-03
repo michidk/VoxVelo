@@ -10,7 +10,16 @@ loom {
 		"voxvelo_fitness_lib" { sourceSet sourceSets.main; sourceSet sourceSets.client }
 	}
 }
-// VeloCore is an external sibling project until its first release is published.
+// Checked-in jextract output is compiled separately so generated restricted FFM calls
+// do not weaken linting of handwritten code or require generators during mod builds.
+sourceSets {
+	veloCoreBindings { java.srcDirs = ['src/client/generated/java'] }
+}
+sourceSets.client.compileClasspath += sourceSets.veloCoreBindings.output
+sourceSets.client.runtimeClasspath += sourceSets.veloCoreBindings.output
+sourceSets.client.output.dir([builtBy: tasks.named('veloCoreBindingsClasses')], sourceSets.veloCoreBindings.output.classesDirs)
+
+// VeloCore is pinned by velocore_revision. Local development may use a sibling checkout.
 // Prebuilt libraries use natives/<os>-<arch>/<file> inside the jar.
 def veloCoreDir = providers.gradleProperty('veloCoreDir').map { rootProject.file(it) }
 	.orElse(rootProject.layout.projectDirectory.dir('../velocore').asFile)
@@ -59,7 +68,7 @@ def validateVeloCore = tasks.register('validateVeloCore') {
 		} ?: false
 		if (!libraries && requiredNative)
 			throw new GradleException('VeloCore natives missing. Pass -PveloCoreNatives=<dir> or build the sibling velocore project.')
-		if (!libraries) logger.warn('No VeloCore natives: hardware is unavailable in this jar. The external project is not published yet.')
+		if (!libraries) logger.warn('No VeloCore natives: hardware is unavailable in this jar. Supply -PveloCoreNatives=<dir> or a local VeloCore checkout for hardware support.')
 		if (requireAllNatives) {
 			for (os in ['windows', 'linux', 'macos']) for (arch in ['x86_64', 'aarch64']) {
 				def name = os == 'windows' ? 'velocore.dll' : os == 'macos' ? 'libvelocore.dylib' : 'libvelocore.so'
@@ -86,13 +95,18 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
 	options.release = 25
 	options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Xlint:-this-escape', '-Xlint:-serial', '-Werror']
+	if (name == 'compileVeloCoreBindingsJava') options.compilerArgs += ['-Xlint:-restricted']
 }
 java {
 	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
-jar { from('../LICENSE') { rename { "${it}_voxvelo_fitness_lib" } } }
+tasks.named('sourcesJar') { from sourceSets.veloCoreBindings.allSource }
+jar {
+	from sourceSets.veloCoreBindings.output
+	from('../LICENSE') { rename { "${it}_voxvelo_fitness_lib" } }
+}
 // Use :fitness-lib:runClient explicitly for the independent fitness client.
 tasks.matching { it.name == 'runClient' || it.name == 'runServer' }.configureEach {
 	if (gradle.startParameter.taskNames.any { it == 'runClient' || it == 'runServer' }) enabled = false

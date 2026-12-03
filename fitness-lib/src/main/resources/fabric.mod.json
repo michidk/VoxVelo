@@ -36,7 +36,7 @@
 		"voxvelo_fitness_lib:bundled_licenses": {
 			"note": "VoxVelo and VeloCore are MIT licensed. Native dependencies retain their own licenses; full texts are in META-INF/licenses/.",
 			"velocore": {
-				"artifact": "natives/*/velocore (external local project, ABI 3)",
+				"artifact": "natives/*/velocore (pinned michidk/velocore source, ABI 4)",
 				"license": "MIT",
 				"file": "META-INF/licenses/velocore-LICENSE.txt",
 				"dependencies": "META-INF/licenses/velocore-THIRD-PARTY.txt"

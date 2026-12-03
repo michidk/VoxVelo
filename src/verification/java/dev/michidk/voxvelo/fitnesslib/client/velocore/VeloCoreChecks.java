@@ -21,17 +21,18 @@ public final class VeloCoreChecks {
 			await(() -> snapshot(link).getDouble(48) == 90 && Double.isFinite(snapshot(link).getDouble(64)), "native measurement layout");
 			require(snapshot(link).getDouble(40) > 0, "power crosses FFM");
 			try (Arena arena = Arena.ofConfined()) {
-				MemorySegment settings = arena.allocate(32, 8);
-				settings.set(ValueLayout.JAVA_BYTE, 0, (byte) 1);
-				settings.set(ValueLayout.JAVA_BYTE, 2, (byte) 1);
-				settings.set(ValueLayout.JAVA_BYTE, 3, (byte) 0);
-				settings.set(ValueLayout.JAVA_DOUBLE, 8, 1.0);
-				settings.set(ValueLayout.JAVA_DOUBLE, 16, 0.0);
-				settings.set(ValueLayout.JAVA_DOUBLE, 24, 2.1);
+				MemorySegment settings = link.settings(arena);
+				settings.set(ValueLayout.JAVA_BYTE, 8, (byte) 1);
+				settings.set(ValueLayout.JAVA_BYTE, 9, (byte) 0);
+				settings.set(ValueLayout.JAVA_BYTE, 10, (byte) 1);
+				settings.set(ValueLayout.JAVA_BYTE, 11, (byte) 0);
+				settings.set(ValueLayout.JAVA_DOUBLE, 16, 1.0);
+				settings.set(ValueLayout.JAVA_DOUBLE, 24, 0.0);
+				settings.set(ValueLayout.JAVA_DOUBLE, 32, 2.1);
 				link.command("vc_set_settings", settings);
-				MemorySegment ride = arena.allocate(40, 8);
+				MemorySegment ride = link.ride(arena);
 				double[] values = {.06, .004, 1, 85, .3};
-				for (int i = 0; i < values.length; i++) ride.set(ValueLayout.JAVA_DOUBLE, i * 8L, values[i]);
+				for (int i = 0; i < values.length; i++) ride.set(ValueLayout.JAVA_DOUBLE, 8 + i * 8L, values[i]);
 				link.command("vc_set_ride", ride);
 			}
 			await(() -> Math.abs(snapshot(link).getDouble(120) - 6.0) < .01, "trainer acknowledges the six percent road grade");
@@ -56,16 +57,16 @@ public final class VeloCoreChecks {
 				require(snapshot(link).getDouble(80) == 1.3, "rejected gears preserve the drivetrain");
 			}
 			try (Arena arena = Arena.ofConfined()) {
-				MemorySegment settings = arena.allocate(32, 8);
-				settings.set(ValueLayout.JAVA_BYTE, 0, (byte) 1);
-				settings.set(ValueLayout.JAVA_BYTE, 1, (byte) 1);
-				settings.set(ValueLayout.JAVA_BYTE, 3, (byte) 1);
-				settings.set(ValueLayout.JAVA_DOUBLE, 8, 1.0);
-				settings.set(ValueLayout.JAVA_DOUBLE, 24, 2.1);
+				MemorySegment settings = link.settings(arena);
+				settings.set(ValueLayout.JAVA_BYTE, 8, (byte) 1);
+				settings.set(ValueLayout.JAVA_BYTE, 9, (byte) 1);
+				settings.set(ValueLayout.JAVA_BYTE, 11, (byte) 1);
+				settings.set(ValueLayout.JAVA_DOUBLE, 16, 1.0);
+				settings.set(ValueLayout.JAVA_DOUBLE, 32, 2.1);
 				link.command("vc_set_settings", settings);
-				MemorySegment ride = arena.allocate(40, 8);
+				MemorySegment ride = link.ride(arena);
 				double[] values = {.03, .004, 1, 85, .3};
-				for (int i = 0; i < values.length; i++) ride.set(ValueLayout.JAVA_DOUBLE, i * 8L, values[i]);
+				for (int i = 0; i < values.length; i++) ride.set(ValueLayout.JAVA_DOUBLE, 8 + i * 8L, values[i]);
 				link.command("vc_set_ride", ride);
 			}
 			await(() -> link.json("vc_diagnostics").contains("\"active_mode\":\"erg\""), "ERG requires native acknowledgement");
@@ -80,6 +81,13 @@ public final class VeloCoreChecks {
 			Thread.sleep(300);
 			require(snapshot(link).get(4) == 0, "deliberate disconnect stays disconnected");
 		}
+		VeloCoreNative closed = new VeloCoreNative(true);
+		closed.close();
+		closed.close();
+		try {
+			closed.json("vc_devices");
+			throw new AssertionError("closed engine must reject calls");
+		} catch (IllegalStateException expected) { }
 		System.out.println("VeloCore Java/native integration checks passed.");
 	}
 

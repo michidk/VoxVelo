@@ -4,6 +4,8 @@ import com.google.gson.*;
 import dev.michidk.voxvelo.fitnesslib.api.VehicleTelemetry;
 import dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime;
 import dev.michidk.voxvelo.fitnesslib.client.fitness.FitnessConfig;
+import dev.velocore.ffi.VcRide;
+import dev.velocore.ffi.VcSettings;
 import java.lang.foreign.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -97,15 +99,16 @@ public final class VeloCore implements AutoCloseable {
 			this.nativeApi.gears(gearJson);
 			this.gears = gearJson;
 		}
+		if (this.nativeApi == null) return;
 		try (Arena arena = Arena.ofConfined()) {
-			MemorySegment data = arena.allocate(32, 8);
-			data.set(ValueLayout.JAVA_BYTE, 0, (byte) (config.trainerResistanceEnabled ? 1 : 0));
-			data.set(ValueLayout.JAVA_BYTE, 1, (byte) (config.virtualShiftingEnabled ? 1 : 0));
-			data.set(ValueLayout.JAVA_BYTE, 2, (byte) (config.autoConnectBluetooth || config.obcAutoConnect ? 1 : 0));
-			data.set(ValueLayout.JAVA_BYTE, 3, (byte) config.trainerControlMode.ordinal());
-			data.set(ValueLayout.JAVA_DOUBLE, 8, config.trainerResistanceIntensity);
-			data.set(ValueLayout.JAVA_DOUBLE, 16, config.trainerGradeSmoothingSeconds);
-			data.set(ValueLayout.JAVA_DOUBLE, 24, config.trainerWheelCircumferenceM);
+			MemorySegment data = this.nativeApi.settings(arena);
+			VcSettings.resistance_enabled(data, (byte) (config.trainerResistanceEnabled ? 1 : 0));
+			VcSettings.virtual_shifting(data, (byte) (config.virtualShiftingEnabled ? 1 : 0));
+			VcSettings.auto_reconnect(data, (byte) (config.autoConnectBluetooth || config.obcAutoConnect ? 1 : 0));
+			VcSettings.control_mode(data, (byte) config.trainerControlMode.ordinal());
+			VcSettings.intensity(data, config.trainerResistanceIntensity);
+			VcSettings.grade_smoothing_s(data, config.trainerGradeSmoothingSeconds);
+			VcSettings.wheel_circumference_m(data, config.trainerWheelCircumferenceM);
 			String key = java.util.Arrays.toString(data.toArray(ValueLayout.JAVA_BYTE));
 			if (!key.equals(this.settings)) { command("vc_set_settings", data); this.settings = key; }
 		}
@@ -113,10 +116,14 @@ public final class VeloCore implements AutoCloseable {
 
 	public void ride(VehicleTelemetry vehicle) {
 		if (vehicle == null) { command("vc_set_ride", MemorySegment.NULL); command("vc_set_external_ratio", 0.0); return; }
+		if (this.nativeApi == null) return;
 		try (Arena arena = Arena.ofConfined()) {
-			MemorySegment data = arena.allocate(40, 8);
-			double[] fields = {vehicle.gradient(), vehicle.rollingResistance(), vehicle.slopeScale(), vehicle.massKg(), vehicle.dragAreaM2()};
-			for (int i = 0; i < fields.length; i++) data.set(ValueLayout.JAVA_DOUBLE, i * 8L, fields[i]);
+			MemorySegment data = this.nativeApi.ride(arena);
+			VcRide.gradient(data, vehicle.gradient());
+			VcRide.rolling_resistance(data, vehicle.rollingResistance());
+			VcRide.slope_scale(data, vehicle.slopeScale());
+			VcRide.mass_kg(data, vehicle.massKg());
+			VcRide.drag_area_m2(data, vehicle.dragAreaM2());
 			command("vc_set_external_ratio", vehicle.virtualGearRatio());
 			command("vc_set_ride", data);
 		}

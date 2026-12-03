@@ -455,7 +455,7 @@ The VoxVelo Bikes jar bundles no third-party code.
 
 | Library | Version | Licence | Used for |
 |---|---|---|---|
-| VeloCore, external native library, currently a local sibling project | ABI 3 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
+| [VeloCore](https://github.com/michidk/velocore), native library | ABI 4 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
 
 Minecraft is a trademark of Mojang AB. VoxVelo is not affiliated with Mojang or Microsoft.
 
@@ -544,31 +544,23 @@ and OpenBikeControl over BLE, TCP and mDNS. Minecraft keeps settings, device pic
 controller action bindings, HUDs and ride exports. The Java classes named `FtmsClient`, `HeartRateClient`
 and `PowerMeterClient` are views of the native engine, so they do not open their own device connections.
 
-The external project is not published yet. This branch expects a sibling `../velocore` workspace,
-using VeloCore ABI 3 with the `vc_*` native symbol prefix. It deliberately has no remote dependency or release download.
-This PR is for reviewing the integration before VeloCore is pushed.
+The mod uses VeloCore ABI 4. `velocore_revision` in `gradle.properties` pins the library and its generated Java FFM declarations. CI builds that exact source for Windows, Linux and macOS on x86-64 and ARM64, verifies the checked-in bindings and license notices, and packages all six native libraries into the Fitness Library jar. No separate native installation is needed for release jars.
+
+For local development, the build finds a sibling `../velocore` checkout when Cargo is available:
 
 ```sh
-# Builds velocore-ffi from the sibling project with Cargo, then packs this host's native library.
 ./gradlew build
 # Override the external source location.
 ./gradlew build -PveloCoreDir=/path/to/velocore
-# Or pack prebuilt libraries, with <platform>/<library> under the given directory.
+# Package prebuilt libraries in <os>-<arch>/<library> directories.
 ./gradlew build -PveloCoreNatives=/path/to/natives
-# Exercise Java FFM against VeloCore's simulated trainer, with no Bluetooth hardware.
-./gradlew :fitness:verifyVeloCore -PveloCoreLibrary=/absolute/path/to/libvelocore.so
+# Exercise the mod binding against VeloCore's simulated hardware.
+./gradlew build -PveloCoreLibrary=/absolute/path/to/libvelocore.so
 ```
 
-Library names are `velocore.dll`, `libvelocore.so` and `libvelocore.dylib`, under
-`windows-x86_64`, `windows-aarch64`, `linux-x86_64`, `linux-aarch64`, `macos-x86_64` or `macos-aarch64`.
-The binding checks ABI version 3 and the 128-byte snapshot size before creating an engine.
-For development, `-Dvoxvelo.velocore.library=/absolute/path/to/library` overrides jar extraction,
-and `-Dvoxvelo.velocore.simulated=true` enables the native simulated devices.
+A Java-only checkout can build without Cargo or natives, with hardware unavailable at runtime. CI and releases pass `-PrequireVeloCore=true` to require all six platform libraries. Bikes builds independently of VeloCore. Java 25 callers need native access enabled; add `--enable-native-access=ALL-UNNAMED` to the launcher's JVM arguments.
 
-A checkout without the external source, Cargo or prebuilt natives can still compile the Java mods.
-It reports hardware as unavailable at runtime. CI currently checks that configuration. Release builds
-fail when natives are missing. Before merging, publish VeloCore and replace this temporary local
-build with pinned release assets for all six platforms, and refresh the bundled native license notices.
+Generated Java sources live in `fitness-lib/src/client/generated/java` and compile separately from handwritten code. To update the dependency, update `velocore_revision`, copy `bindings/java` from that exact VeloCore checkout into the generated directory, and refresh `velocore-LICENSE.txt` and `velocore-THIRD-PARTY.txt`. CI rejects differences against the pinned source. Keep lifecycle, polling and Minecraft integration in the handwritten adapter.
 
 VeloCore currently maintains one selected device per role. Saved devices remain in the picker,
 but unused saved devices do not keep extra physical connections, and role selection does not

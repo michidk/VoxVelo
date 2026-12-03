@@ -172,7 +172,9 @@ tasks.register('verifyBuildLayout', JavaExec) {
 	args project(':fitness').layout.buildDirectory.file("libs/voxvelo-fitness-${project.mod_version}.jar").get().asFile,
 		project(':bikes').layout.buildDirectory.file("libs/${project.archives_base_name}-bikes-${project.mod_version}.jar").get().asFile,
 		project(':fitness-lib').layout.buildDirectory.file("libs/voxvelo-fitness-lib-${project.mod_version}.jar").get().asFile
-	systemProperty 'voxvelo_fitness_lib.requiredNatives', providers.gradleProperty('requiredVeloCoreNatives').getOrElse('')
+	def allNativePlatforms = 'windows-x86_64,windows-aarch64,linux-x86_64,linux-aarch64,macos-x86_64,macos-aarch64'
+	systemProperty 'voxvelo_fitness_lib.requiredNatives', providers.gradleProperty('requiredVeloCoreNatives')
+		.getOrElse(providers.gradleProperty('requireVeloCore').isPresent() ? allNativePlatforms : '')
 }
 tasks.named('check') { dependsOn 'verifyBuildLayout' }
 
@@ -227,14 +229,16 @@ tasks.named('check') { dependsOn 'verifyMountRecording' }
 // Always exercise the Java/C boundary with the simulated backend when a local native is supplied.
 def veloCoreLibrary = providers.gradleProperty('veloCoreLibrary')
 def nativeCheckEnabled = veloCoreLibrary.isPresent()
-tasks.register('verifyVeloCore', JavaExec) {
-	dependsOn verificationClasses
-	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCoreChecks'
-	jvmArgs '--enable-native-access=ALL-UNNAMED'
-	if (nativeCheckEnabled) {
-		systemProperty 'voxvelo.velocore.library', veloCoreLibrary.get()
+['verifyVeloCore', 'verifyBundledVeloCore'].each { taskName ->
+	tasks.register(taskName, JavaExec) {
+		dependsOn verificationClasses
+		classpath = sourceSets.verification.runtimeClasspath
+		mainClass = 'dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCoreChecks'
+		jvmArgs '--enable-native-access=ALL-UNNAMED'
+		if (nativeCheckEnabled && taskName == 'verifyVeloCore') {
+			systemProperty 'voxvelo.velocore.library', veloCoreLibrary.get()
+		}
+		onlyIf { nativeCheckEnabled }
 	}
-	onlyIf { nativeCheckEnabled }
+	tasks.named('check') { dependsOn taskName }
 }
-tasks.named('check') { dependsOn 'verifyVeloCore' }
