@@ -20,7 +20,7 @@ public final class FitnessStatus {
 
 	/** Shows acknowledged control separately from a saved selection, with actionable capability feedback. */
 	public static Component trainerControlStatus(FitnessRuntime ctx) {
-		String raw = ctx.trainerLink.diagnostics();
+		String raw = ctx.veloCore.diagnostics();
 		if (raw == null || raw.equals("null")) return Component.translatable("voxvelo_fitness_lib.control.waiting");
 		var state = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
 		if (!state.get("selected_mode").getAsString().equalsIgnoreCase(ctx.config.trainerControlMode.name()))
@@ -62,8 +62,8 @@ public final class FitnessStatus {
 	public static Component telemetryLine(FitnessRuntime ctx) {
 		TrainerTelemetry telemetry = ctx.ftms.freshTelemetry();
 
-		Integer power = ctx.trainerLink.powerWatts();
-		Integer heartRate = ctx.trainerLink.heartRateBpm();
+		Integer power = ctx.veloCore.powerWatts();
+		Integer heartRate = ctx.veloCore.heartRateBpm();
 		if (telemetry == null && power == null && heartRate == null) {
 			return Component.translatable("voxvelo_fitness_lib.config.telemetry", "--", "--", "--");
 		}

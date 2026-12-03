@@ -30,10 +30,10 @@ public final class TrainerDebugHud implements HudElement {
 			+ " | riding: " + (vehicle != null ? "yes" : "no"));
 		if (vehicle != null) {
 			lines.add(format("Road: %+.2f%% | intensity %.2fx", vehicle.gradient() * 100, this.ctx.config.trainerResistanceIntensity));
-			lines.add(format("Virtual gear: %d/%d | ratio %.2f | %s", this.ctx.trainerLink.gear(), this.ctx.config.virtualGearRatios.size(),
-				this.ctx.trainerLink.value(80), this.ctx.config.virtualShiftingEnabled ? "ON" : "OFF"));
+			lines.add(format("Virtual gear: %d/%d | ratio %.2f | %s", this.ctx.veloCore.gear(), this.ctx.config.virtualGearRatios.size(),
+				this.ctx.veloCore.value(80), this.ctx.config.virtualShiftingEnabled ? "ON" : "OFF"));
 		}
-		lines.add("TrainerLink: " + this.ctx.trainerLink.diagnostics());
+		lines.add("VeloCore: " + this.ctx.veloCore.diagnostics());
 		List<FormattedCharSequence> wrapped = new ArrayList<>();
 		int width = Math.max(80, Math.min(330, graphics.guiWidth() - 20));
 		for (String line : lines) wrapped.addAll(mc.font.split(Component.literal(line), width));

@@ -34,12 +34,12 @@
 	},
 	"custom": {
 		"voxvelo_fitness_lib:bundled_licenses": {
-			"note": "VoxVelo and TrainerLink are MIT licensed. Native dependencies retain their own licenses; full texts are in META-INF/licenses/.",
-			"trainerlink": {
-				"artifact": "natives/*/trainerlink (external local project, ABI 1)",
+			"note": "VoxVelo and VeloCore are MIT licensed. Native dependencies retain their own licenses; full texts are in META-INF/licenses/.",
+			"velocore": {
+				"artifact": "natives/*/velocore (external local project, ABI 3)",
 				"license": "MIT",
-				"file": "META-INF/licenses/trainerlink-LICENSE.txt",
-				"dependencies": "META-INF/licenses/trainerlink-THIRD-PARTY.txt"
+				"file": "META-INF/licenses/velocore-LICENSE.txt",
+				"dependencies": "META-INF/licenses/velocore-THIRD-PARTY.txt"
 			}
 		}
 	}

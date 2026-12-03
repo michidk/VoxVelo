@@ -40,7 +40,7 @@ public void tick(Minecraft client) {
 		int cadence = telemetry != null && telemetry.cadenceRpm() != null
 			? (int) Math.round(Math.max(0, Math.min(254, telemetry.cadenceRpm())))
 			: (int) Math.round(bike.cadenceRpm());
-		Integer measured = this.ctx.trainerLink.heartRateBpm();
+		Integer measured = this.ctx.veloCore.heartRateBpm();
 		int heartRate = measured != null ? measured : RideSample.NO_HEART_RATE;
 		this.session.capture(bike.position(), client.level.dimension().identifier().toString(), bike.speedMps(),
 			(int) Math.round(Math.max(0, bike.powerWatts())), cadence, heartRate,

@@ -320,11 +320,11 @@ change the rolling resistance. *Trainer Settings...* has:
   trainer speed to solve equivalent slope; otherwise it sends plain terrain. ERG requests minimum load when cadence
   is missing or stale. Trainer feature bits and advertised ERG power limits are checked before activation.
 - Live status distinguishes the saved mode from an acknowledged active mode. If unsupported, choose the other mode
-  or a compatible FTMS trainer. TrainerLink neutralizes the previous load and never silently changes the selection.
+  or a compatible FTMS trainer. VeloCore neutralizes the previous load and never silently changes the selection.
 
 Structured workouts are separate from dynamic virtual-gearing ERG. A host that supplies a workout power target owns
 control exclusively until it clears that target. Road updates resume afterwards. VoxVelo does not include a workout
-scheduler. Minecraft bike gears continue to control game physics; TrainerLink's configured gears control hardware load.
+scheduler. Minecraft bike gears continue to control game physics; VeloCore's configured gears control hardware load.
 
 If climbs feel too hard or too easy on your trainer, adjust *Intensity*.
 
@@ -455,7 +455,7 @@ The VoxVelo Bikes jar bundles no third-party code.
 
 | Library | Version | Licence | Used for |
 |---|---|---|---|
-| TrainerLink, external native library, currently a local sibling project | ABI 2 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
+| VeloCore, external native library, currently a local sibling project | ABI 3 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
 
 Minecraft is a trademark of Mojang AB. VoxVelo is not affiliated with Mojang or Microsoft.
 
@@ -537,46 +537,46 @@ player faced when mounting.
 See the [OpenBikeControl protocol](https://github.com/OpenBikeControl/openbikecontrol-protocol/blob/main/PROTOCOL.md)
 for the wire format. Actions absent from these tables are not implemented.
 
-### Developing with TrainerLink
+### Developing with VeloCore
 
-TrainerLink now owns Bluetooth connections, FTMS control, virtual resistance, heart rate and power protocols,
+VeloCore now owns Bluetooth connections, FTMS control, virtual resistance, heart rate and power protocols,
 and OpenBikeControl over BLE, TCP and mDNS. Minecraft keeps settings, device pickers, vehicle physics,
 controller action bindings, HUDs and ride exports. The Java classes named `FtmsClient`, `HeartRateClient`
 and `PowerMeterClient` are views of the native engine, so they do not open their own device connections.
 
-The external project is not published yet. This branch expects a sibling `../trainerlink` workspace,
-currently based on local commit `9a1c73a` on `feat/control-modes` (TrainerLink ABI 2). It deliberately has no remote dependency or release download.
-This PR is for reviewing the integration before TrainerLink is pushed.
+The external project is not published yet. This branch expects a sibling `../velocore` workspace,
+using VeloCore ABI 3 with the `vc_*` native symbol prefix. It deliberately has no remote dependency or release download.
+This PR is for reviewing the integration before VeloCore is pushed.
 
 ```sh
-# Builds trainerlink-ffi from the sibling project with Cargo, then packs this host's native library.
+# Builds velocore-ffi from the sibling project with Cargo, then packs this host's native library.
 ./gradlew build
 # Override the external source location.
-./gradlew build -PtrainerLinkDir=/path/to/trainerlink
+./gradlew build -PveloCoreDir=/path/to/velocore
 # Or pack prebuilt libraries, with <platform>/<library> under the given directory.
-./gradlew build -PtrainerLinkNatives=/path/to/natives
-# Exercise Java FFM against TrainerLink's simulated trainer, with no Bluetooth hardware.
-./gradlew :fitness:verifyTrainerLink -PtrainerLinkLibrary=/absolute/path/to/libtrainerlink.so
+./gradlew build -PveloCoreNatives=/path/to/natives
+# Exercise Java FFM against VeloCore's simulated trainer, with no Bluetooth hardware.
+./gradlew :fitness:verifyVeloCore -PveloCoreLibrary=/absolute/path/to/libvelocore.so
 ```
 
-Library names are `trainerlink.dll`, `libtrainerlink.so` and `libtrainerlink.dylib`, under
+Library names are `velocore.dll`, `libvelocore.so` and `libvelocore.dylib`, under
 `windows-x86_64`, `windows-aarch64`, `linux-x86_64`, `linux-aarch64`, `macos-x86_64` or `macos-aarch64`.
-The binding checks ABI version 1 and the 128-byte snapshot size before creating an engine.
-For development, `-Dvoxvelo.trainerlink.library=/absolute/path/to/library` overrides jar extraction,
-and `-Dvoxvelo.trainerlink.simulated=true` enables the native simulated devices.
+The binding checks ABI version 3 and the 128-byte snapshot size before creating an engine.
+For development, `-Dvoxvelo.velocore.library=/absolute/path/to/library` overrides jar extraction,
+and `-Dvoxvelo.velocore.simulated=true` enables the native simulated devices.
 
 A checkout without the external source, Cargo or prebuilt natives can still compile the Java mods.
 It reports hardware as unavailable at runtime. CI currently checks that configuration. Release builds
-fail when natives are missing. Before merging, publish TrainerLink and replace this temporary local
+fail when natives are missing. Before merging, publish VeloCore and replace this temporary local
 build with pinned release assets for all six platforms, and refresh the bundled native license notices.
 
-TrainerLink currently maintains one selected device per role. Saved devices remain in the picker,
+VeloCore currently maintains one selected device per role. Saved devices remain in the picker,
 but unused saved devices do not keep extra physical connections, and role selection does not
 fall back automatically to another saved peripheral. A selected trainer and sensors can still share
 one physical link, and a fresh power meter or strap still takes precedence over trainer values.
 These differences need review before replacing the existing released implementation.
 
-The current TrainerLink App Information message advertises its default riding and menu buttons.
+The current VeloCore App Information message advertises its default riding and menu buttons.
 It does not yet let VoxVelo advertise its registered photo, recording and camera actions. Native press
 events for those actions are wired into Minecraft, but controllers that only send advertised actions
-need that TrainerLink API extension before feature parity is complete.
+need that VeloCore API extension before feature parity is complete.

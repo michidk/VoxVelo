@@ -172,7 +172,7 @@ tasks.register('verifyBuildLayout', JavaExec) {
 	args project(':fitness').layout.buildDirectory.file("libs/voxvelo-fitness-${project.mod_version}.jar").get().asFile,
 		project(':bikes').layout.buildDirectory.file("libs/${project.archives_base_name}-bikes-${project.mod_version}.jar").get().asFile,
 		project(':fitness-lib').layout.buildDirectory.file("libs/voxvelo-fitness-lib-${project.mod_version}.jar").get().asFile
-	systemProperty 'voxvelo_fitness_lib.requiredNatives', providers.gradleProperty('requiredTrainerLinkNatives').getOrElse('')
+	systemProperty 'voxvelo_fitness_lib.requiredNatives', providers.gradleProperty('requiredVeloCoreNatives').getOrElse('')
 }
 tasks.named('check') { dependsOn 'verifyBuildLayout' }
 
@@ -225,16 +225,16 @@ tasks.register('verifyMountRecording', JavaExec) {
 tasks.named('check') { dependsOn 'verifyMountRecording' }
 
 // Always exercise the Java/C boundary with the simulated backend when a local native is supplied.
-def trainerLinkLibrary = providers.gradleProperty('trainerLinkLibrary')
-def nativeCheckEnabled = trainerLinkLibrary.isPresent()
-tasks.register('verifyTrainerLink', JavaExec) {
+def veloCoreLibrary = providers.gradleProperty('veloCoreLibrary')
+def nativeCheckEnabled = veloCoreLibrary.isPresent()
+tasks.register('verifyVeloCore', JavaExec) {
 	dependsOn verificationClasses
 	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLinkChecks'
+	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCoreChecks'
 	jvmArgs '--enable-native-access=ALL-UNNAMED'
 	if (nativeCheckEnabled) {
-		systemProperty 'voxvelo.trainerlink.library', trainerLinkLibrary.get()
+		systemProperty 'voxvelo.velocore.library', veloCoreLibrary.get()
 	}
 	onlyIf { nativeCheckEnabled }
 }
-tasks.named('check') { dependsOn 'verifyTrainerLink' }
+tasks.named('check') { dependsOn 'verifyVeloCore' }

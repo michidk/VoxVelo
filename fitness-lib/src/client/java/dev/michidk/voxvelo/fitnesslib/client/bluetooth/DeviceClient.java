@@ -1,13 +1,13 @@
 package dev.michidk.voxvelo.fitnesslib.client.bluetooth;
 
-import dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink;
+import dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCore;
 import net.minecraft.network.chat.Component;
 
-/** A game-thread view of one role owned by TrainerLink. */
+/** A game-thread view of one role owned by VeloCore. */
 public class DeviceClient {
-	protected final TrainerLink link;
+	protected final VeloCore link;
 	protected final int role;
-	public DeviceClient(TrainerLink link, int role) { this.link = link; this.role = role; }
+	public DeviceClient(VeloCore link, int role) { this.link = link; this.role = role; }
 	public ConnectionState state() { return ConnectionState.values()[this.link.state(this.role)]; }
 	public boolean isConnected() { return this.state() == ConnectionState.CONNECTED; }
 	public String deviceName() {
@@ -25,7 +25,7 @@ public class DeviceClient {
 			case 12 -> "missing_service"; case 13 -> "lost"; case 14 -> "closed"; case 15 -> "unavailable";
 			default -> "failed";
 		};
-		return Component.translatable("voxvelo_fitness_lib.trainerlink.error." + key);
+		return Component.translatable("voxvelo_fitness_lib.velocore.error." + key);
 	}
 	public void disconnect() { this.link.disconnect(this.role); }
 }

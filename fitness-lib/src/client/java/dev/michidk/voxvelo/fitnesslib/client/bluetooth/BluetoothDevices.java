@@ -2,10 +2,10 @@ package dev.michidk.voxvelo.fitnesslib.client.bluetooth;
 
 import com.google.gson.JsonObject;
 import dev.michidk.voxvelo.fitnesslib.client.fitness.FitnessConfig;
-import dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink;
+import dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCore;
 import java.util.*;
 
-/** Stores picker preferences; TrainerLink owns connections for the selected roles. */
+/** Stores picker preferences; VeloCore owns connections for the selected roles. */
 public final class BluetoothDevices {
 	public enum Capability {
 		TRAINER("trainer", "00001826-0000-1000-8000-00805f9b34fb", 0xFF80BFFF),
@@ -48,13 +48,13 @@ public final class BluetoothDevices {
 		}
 	}
 
-	private final TrainerLink link;
+	private final VeloCore link;
 	private final FitnessConfig config;
 	private final DeviceClient[] clients;
 	private final Map<String, Device> saved = new LinkedHashMap<>();
 	private final Set<String> hidden = new HashSet<>();
 	private final String[] remembered = new String[3];
-	public BluetoothDevices(TrainerLink link, FitnessConfig config, DeviceClient... clients) {
+	public BluetoothDevices(VeloCore link, FitnessConfig config, DeviceClient... clients) {
 		this.link = link; this.config = config; this.clients = clients;
 		for (BluetoothDevice device : config.bluetoothDevices) this.saved.put(device.id(), new Device(device));
 		for (Capability c : Capability.values()) {
@@ -86,7 +86,7 @@ public final class BluetoothDevices {
 	public boolean selected(Device device, Capability c) { return device.descriptor.id().equals(preferredId(c)); }
 	private void choose(Device device, Capability c) {
 		store(c, device.descriptor.id(), device.descriptor.displayName());
-		this.link.select(c.ordinal(), TrainerLink.bluetooth(device.descriptor.id(), device.descriptor.displayName()), true);
+		this.link.select(c.ordinal(), VeloCore.bluetooth(device.descriptor.id(), device.descriptor.displayName()), true);
 		this.remembered[c.ordinal()] = null;
 		save();
 	}
@@ -121,7 +121,7 @@ public final class BluetoothDevices {
 		for (Capability c : Capability.values()) {
 			String id = this.config.autoConnectBluetooth ? preferredId(c) : "";
 			if (!id.equals(this.remembered[c.ordinal()])) {
-				this.link.select(c.ordinal(), id.isEmpty() ? null : TrainerLink.bluetooth(id, preferredName(c)), false);
+				this.link.select(c.ordinal(), id.isEmpty() ? null : VeloCore.bluetooth(id, preferredName(c)), false);
 				this.remembered[c.ordinal()] = id;
 			}
 		}

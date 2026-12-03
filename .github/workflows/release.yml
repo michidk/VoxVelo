@@ -74,7 +74,7 @@ jobs:
       - name: Build and verify all three mods
         run: >-
           ./gradlew build --no-daemon --console=plain
-          -PrequireTrainerLink=true
+          -PrequireVeloCore=true
 
       - name: Generate release notes
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1

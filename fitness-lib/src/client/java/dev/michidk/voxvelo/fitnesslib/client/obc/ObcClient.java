@@ -3,16 +3,16 @@ package dev.michidk.voxvelo.fitnesslib.client.obc;
 import com.google.gson.JsonObject;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.DeviceClient;
 import dev.michidk.voxvelo.fitnesslib.client.fitness.FitnessConfig;
-import dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink;
+import dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCore;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Maps TrainerLink controller events into game controls and keeps the player's device preference. */
+/** Maps VeloCore controller events into game controls and keeps the player's device preference. */
 public final class ObcClient extends DeviceClient {
 	private final ObcControls controls = new ObcControls();
 	private boolean picker;
 	private String remembered = "";
-	public ObcClient(TrainerLink link) { super(link, 3); }
+	public ObcClient(VeloCore link) { super(link, 3); }
 	public ObcControls controls() { return this.controls; }
 	public boolean discoveryFailed() { return this.link.error(3) == 10; }
 	public List<ObcDevice> discovered(FitnessConfig config) {
@@ -32,7 +32,7 @@ public final class ObcClient extends DeviceClient {
 	public boolean searching(FitnessConfig config) { return config.obcMode.network() && this.link.discovering() || config.obcMode.bluetooth() && this.link.scanning(); }
 	public void connect(ObcDevice device) { this.controls.releaseAll(); this.link.select(3, json(device), true); this.remembered = null; }
 	private static JsonObject json(ObcDevice device) {
-		if (device.transport() == ObcDevice.Transport.BLUETOOTH) return TrainerLink.bluetooth(device.bluetoothAddress(), device.name());
+		if (device.transport() == ObcDevice.Transport.BLUETOOTH) return VeloCore.bluetooth(device.bluetoothAddress(), device.name());
 		JsonObject json = new JsonObject(); json.addProperty("transport", "network"); json.addProperty("key", device.key()); json.addProperty("name", device.name()); json.addProperty("host", device.host()); json.addProperty("port", device.port()); return json;
 	}
 	public void tick(FitnessConfig config) {
@@ -41,7 +41,7 @@ public final class ObcClient extends DeviceClient {
 		String wanted = allowed && config.obcAutoConnect ? key : "";
 		if (!wanted.equals(this.remembered)) {
 			JsonObject device = null;
-			if (wanted.startsWith("ble:")) device = TrainerLink.bluetooth(wanted.substring(4), config.obcPreferredName);
+			if (wanted.startsWith("ble:")) device = VeloCore.bluetooth(wanted.substring(4), config.obcPreferredName);
 			else if (!wanted.isEmpty()) {
 				int split = wanted.lastIndexOf(':');
 				if (wanted.startsWith("tcp:")) {

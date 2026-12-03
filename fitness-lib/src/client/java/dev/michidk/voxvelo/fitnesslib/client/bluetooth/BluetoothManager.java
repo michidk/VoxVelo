@@ -1,9 +1,9 @@
 package dev.michidk.voxvelo.fitnesslib.client.bluetooth;
-import dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink;
-/** Device-picker scan controls delegated to TrainerLink. */
+import dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCore;
+/** Device-picker scan controls delegated to VeloCore. */
 public final class BluetoothManager {
-	private final TrainerLink link;
-	public BluetoothManager(TrainerLink link) { this.link = link; }
+	private final VeloCore link;
+	public BluetoothManager(VeloCore link) { this.link = link; }
 	public boolean isAvailable() { return this.link.available(); }
 	public String unavailableReason() { return this.link.reason(); }
 	public boolean isScanning() { return this.link.scanning(); }

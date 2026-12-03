@@ -10,68 +10,68 @@ loom {
 		"voxvelo_fitness_lib" { sourceSet sourceSets.main; sourceSet sourceSets.client }
 	}
 }
-// TrainerLink is an external sibling project until its first release is published.
+// VeloCore is an external sibling project until its first release is published.
 // Prebuilt libraries use natives/<os>-<arch>/<file> inside the jar.
-def trainerLinkDir = providers.gradleProperty('trainerLinkDir').map { rootProject.file(it) }
-	.orElse(rootProject.layout.projectDirectory.dir('../trainerlink').asFile)
-def prebuiltNatives = providers.gradleProperty('trainerLinkNatives')
+def veloCoreDir = providers.gradleProperty('veloCoreDir').map { rootProject.file(it) }
+	.orElse(rootProject.layout.projectDirectory.dir('../velocore').asFile)
+def prebuiltNatives = providers.gradleProperty('veloCoreNatives')
 def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
 def platform = osName.contains('mac') ? 'macos' : osName.contains('win') ? 'windows' : 'linux'
 def cpu = System.getProperty('os.arch').toLowerCase(Locale.ROOT) in ['aarch64', 'arm64'] ? 'aarch64' : 'x86_64'
-def libraryName = platform == 'windows' ? 'trainerlink.dll' : platform == 'macos' ? 'libtrainerlink.dylib' : 'libtrainerlink.so'
+def libraryName = platform == 'windows' ? 'velocore.dll' : platform == 'macos' ? 'libvelocore.dylib' : 'libvelocore.so'
 def cargoAvailable = {
 	try { return ['cargo', '--version'].execute().waitFor() == 0 } catch (IOException ignored) { return false }
 }
-def localSource = { trainerLinkDir.get().toPath().resolve('Cargo.toml').toFile().isFile() && cargoAvailable() }
-def cargoBuildTrainerLink = tasks.register('cargoBuildTrainerLink', Exec) {
-	description = 'Builds the external TrainerLink library for this machine.'
-	workingDir trainerLinkDir
-	commandLine 'cargo', 'build', '--locked', '--release', '-p', 'trainerlink-ffi'
-	inputs.files(provider { fileTree(trainerLinkDir.get()) { include '**/*.rs', '**/Cargo.toml', 'Cargo.lock', '.cargo/config.toml' } })
+def localSource = { veloCoreDir.get().toPath().resolve('Cargo.toml').toFile().isFile() && cargoAvailable() }
+def cargoBuildVeloCore = tasks.register('cargoBuildVeloCore', Exec) {
+	description = 'Builds the external VeloCore library for this machine.'
+	workingDir veloCoreDir
+	commandLine 'cargo', 'build', '--locked', '--release', '-p', 'velocore-ffi'
+	inputs.files(provider { fileTree(veloCoreDir.get()) { include '**/*.rs', '**/Cargo.toml', 'Cargo.lock', '.cargo/config.toml' } })
 	onlyIf { localSource() }
 }
-def trainerLinkNatives = tasks.register('trainerLinkNatives', Sync) {
-	into layout.buildDirectory.dir('generated/trainerLinkNatives')
+def veloCoreNatives = tasks.register('veloCoreNatives', Sync) {
+	into layout.buildDirectory.dir('generated/veloCoreNatives')
 	if (prebuiltNatives.present) {
 		from(prebuiltNatives.map { rootProject.file(it) })
 	} else {
-		dependsOn cargoBuildTrainerLink
+		dependsOn cargoBuildVeloCore
 		// Cargo metadata respects the environment and workspace config. Never override the shared target directory.
 		from(provider {
 			if (!localSource()) return []
-			def metadata = ['cargo', 'metadata', '--no-deps', '--format-version', '1'].execute(null, trainerLinkDir.get())
+			def metadata = ['cargo', 'metadata', '--no-deps', '--format-version', '1'].execute(null, veloCoreDir.get())
 			def output = metadata.text
-			if (metadata.waitFor() != 0) throw new GradleException('Cannot locate TrainerLink cargo output')
+			if (metadata.waitFor() != 0) throw new GradleException('Cannot locate VeloCore cargo output')
 			def target = new groovy.json.JsonSlurper().parseText(output).target_directory
 			return new File(target, "release/${libraryName}")
 		}) { into "${platform}-${cpu}" }
 	}
 }
-def requireAllNatives = providers.gradleProperty('requireTrainerLink').isPresent()
+def requireAllNatives = providers.gradleProperty('requireVeloCore').isPresent()
 def requiredNative = requireAllNatives || prebuiltNatives.present
-def validateTrainerLink = tasks.register('validateTrainerLink') {
-	dependsOn trainerLinkNatives
-	def staged = layout.buildDirectory.dir('generated/trainerLinkNatives')
+def validateVeloCore = tasks.register('validateVeloCore') {
+	dependsOn veloCoreNatives
+	def staged = layout.buildDirectory.dir('generated/veloCoreNatives')
 	inputs.files(staged)
 	doLast {
 		def libraries = staged.get().asFile.listFiles()?.any { folder ->
-			folder.isDirectory() && folder.listFiles()?.any { it.name in ['trainerlink.dll', 'libtrainerlink.so', 'libtrainerlink.dylib'] && it.length() > 0 }
+			folder.isDirectory() && folder.listFiles()?.any { it.name in ['velocore.dll', 'libvelocore.so', 'libvelocore.dylib'] && it.length() > 0 }
 		} ?: false
 		if (!libraries && requiredNative)
-			throw new GradleException('TrainerLink natives missing. Pass -PtrainerLinkNatives=<dir> or build the sibling trainerlink project.')
-		if (!libraries) logger.warn('No TrainerLink natives: hardware is unavailable in this jar. The external project is not published yet.')
+			throw new GradleException('VeloCore natives missing. Pass -PveloCoreNatives=<dir> or build the sibling velocore project.')
+		if (!libraries) logger.warn('No VeloCore natives: hardware is unavailable in this jar. The external project is not published yet.')
 		if (requireAllNatives) {
 			for (os in ['windows', 'linux', 'macos']) for (arch in ['x86_64', 'aarch64']) {
-				def name = os == 'windows' ? 'trainerlink.dll' : os == 'macos' ? 'libtrainerlink.dylib' : 'libtrainerlink.so'
+				def name = os == 'windows' ? 'velocore.dll' : os == 'macos' ? 'libvelocore.dylib' : 'libvelocore.so'
 				if (!new File(staged.get().asFile, "${os}-${arch}/${name}").isFile())
-					throw new GradleException("Missing TrainerLink release native: ${os}-${arch}/${name}")
+					throw new GradleException("Missing VeloCore release native: ${os}-${arch}/${name}")
 			}
 		}
 
 	}
 }
 
-processClientResources { dependsOn validateTrainerLink; from(trainerLinkNatives) { into 'natives' } }
+processClientResources { dependsOn validateVeloCore; from(veloCoreNatives) { into 'natives' } }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"

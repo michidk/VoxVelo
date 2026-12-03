@@ -53,7 +53,7 @@ public final class BicycleFitnessAdapter implements VehicleAdapter, BikeInputSou
 				bike.getBikeType().params().bikeMass() + ctx.core.config.riderMassKg,
 				bike.params().dragArea(),
 				0.0,
-				dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime.get().trainerLink.gear() + "/" + ctx.config.virtualGearRatios.size());
+				dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime.get().veloCore.gear() + "/" + ctx.config.virtualGearRatios.size());
 	}
 
 	@Override

@@ -1,9 +1,9 @@
 package dev.michidk.voxvelo.fitnesslib.client.ftms;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.DeviceClient;
-import dev.michidk.voxvelo.fitnesslib.client.trainerlink.TrainerLink;
+import dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCore;
 /** Compatibility view of the native engine's selected measurements for HUD and ride recording. */
 public final class FtmsClient extends DeviceClient {
-	public FtmsClient(TrainerLink link) { super(link, 0); }
+	public FtmsClient(VeloCore link) { super(link, 0); }
 	public TrainerTelemetry freshTelemetry() {
 		double power = this.link.value(40), cadence = this.link.value(48), speed = this.link.value(56), heart = this.link.value(64);
 		if (!Double.isFinite(power) && !Double.isFinite(cadence) && !Double.isFinite(heart)) return null;

@@ -22,9 +22,9 @@ README.md describes the features; this file is for working on the code.
   referenced from `main`; dedicated servers load without it.
 - Translations live in `<module>/src/main/resources/assets/<mod id>/lang/en_us.json`. A control's tooltip
   is its label key plus `.tip` (see `Tips.of`).
-- TrainerLink ABI 2 is an external Rust project at `../trainerlink`, packed into `fitness-lib`. Override with
-  `-PtrainerLinkDir=<dir>` or use `-PtrainerLinkNatives=<dir>` for prebuilt platform libraries. Without
-  either, the jar builds and hardware is unavailable. Release builds require TrainerLink.
+- VeloCore ABI 3 is an external Rust project at `../velocore`, packed into `fitness-lib`. Override with
+  `-PveloCoreDir=<dir>` or use `-PveloCoreNatives=<dir>` for prebuilt platform libraries. Without
+  either, the jar builds and hardware is unavailable. Release builds require VeloCore.
 - Verification programs for all modules live in `src/verification/java` and run as Gradle `verify*` tasks.
 
 ## Build and check

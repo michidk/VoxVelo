@@ -59,7 +59,7 @@ public final class FitnessConfig {
 	public double trainerGradeSmoothingSeconds = TrainerLimits.DEFAULT_GRADE_SMOOTHING_S;
 	public boolean virtualShiftingEnabled = true;
 	public TrainerControlMode trainerControlMode = TrainerControlMode.SIM;
-	/** Ordered easiest-to-hardest ratios, shared with TrainerLink. */
+	/** Ordered easiest-to-hardest ratios, shared with VeloCore. */
 	public List<Double> virtualGearRatios = defaultGearRatios("COMPACT");
 	public int virtualStartingGear = 6;
 	/** Virtual wheel circumference used with measured cadence to calculate road speed. */
