@@ -112,7 +112,7 @@ You can also download each mod on CurseForge:
 - **Cycling statistics:** Distance Cycled and Time on a Bicycle in the vanilla statistics screen.
 - **Fitness add-on:**
   - Smart trainers (Bluetooth FTMS) as propulsion, plus an optional power meter and heart rate sensor.
-  - Trainer resistance follows the terrain and the surface, with 12 virtual gears (virtual shifting).
+  - Trainer resistance follows the terrain and the surface, with configurable virtual gears.
   - OpenBikeControl steering, braking and shifting over the network (mDNS) or Bluetooth LE.
   - Hands-free road following with LEFT / RIGHT prompts at junctions.
   - Riding HUD, heart rate graph and a server-wide rider stats overlay.
@@ -309,24 +309,35 @@ change the rolling resistance. *Trainer Settings...* has:
 
 - *Resistance* on/off and *Intensity* (0–200%). Grades are clamped to -10% .. +15%.
 - *Slope Window* (10–40 blocks): how far ahead and behind the grade is averaged, so steps blend into a smooth hill.
-- *Virtual Shifting* (on by default): leave the real bike in one gear and shift through 12 virtual gears with
-  `X` / `Z` or OpenBikeControl. Measured cadence, the virtual gear and *Wheel circumference* determine virtual
-  road speed and power. Measured trainer speed converts that power to resistance, independently of the real
-  cassette gear. Without cadence or moving speed telemetry, shifting is inactive and the plain road target
-  applies. The debug HUD reports this state.
+- *Virtual gearing mode*: SIM is the default. It converts virtual road power to FTMS slope using measured trainer
+  speed, after subtracting rolling and aerodynamic load the trainer already applies. ERG sends the same power as a
+  target wattage that changes with cadence, gear and terrain. The mode is saved as `trainerControlMode`.
+- *Virtual Shifting* (on by default): leave the real bike in one gear and shift with `X` / `Z` or OpenBikeControl.
+  Edit the comma-separated ratios, easiest to hardest, select a starting gear and click *Apply gears*. Configuration
+  uses `virtualGearRatios` and `virtualStartingGear`. Lists contain 1 to 64 strictly increasing finite ratios in
+  0.1..100. The starting gear is one-based. Old gear-range presets migrate to explicit ratios.
+- Measured cadence, virtual ratio and *Wheel circumference* determine road power in both modes. SIM needs measured
+  trainer speed to solve equivalent slope; otherwise it sends plain terrain. ERG requests minimum load when cadence
+  is missing or stale. Trainer feature bits and advertised ERG power limits are checked before activation.
+- Live status distinguishes the saved mode from an acknowledged active mode. If unsupported, choose the other mode
+  or a compatible FTMS trainer. VeloCore neutralizes the previous load and never silently changes the selection.
+
+Structured workouts are separate from dynamic virtual-gearing ERG. A host that supplies a workout power target owns
+control exclusively until it clears that target. Road updates resume afterwards. VoxVelo does not include a workout
+scheduler. Minecraft bike gears continue to control game physics; VeloCore's configured gears control hardware load.
 
 If climbs feel too hard or too easy on your trainer, adjust *Intensity*.
 
 For troubleshooting, enable **Trainer debug HUD** in **Trainer Settings** or **HUD & Rider Stats**.
-It is off by default and appears at the top left. It shows requested SIM grade and rolling resistance,
+It is off by default and appears at the top left. It shows requested mode, control owner, grade or power targets,
 the last Bluetooth write, the last trainer-accepted target, command/reply bytes, errors, retry timing,
 gear ratios and trainer telemetry. A Bluetooth write alone does not confirm that the trainer accepted
 a command. Missing or refused FTMS responses are reported and retried instead of being treated as success.
 An accepted SIM command confirms protocol acceptance, not a measured change in pedal resistance.
 
 The control sequence is FTMS Request Control (0x00), Start/Resume (0x07), then Indoor Bike Simulation
-Parameters (0x11), with matching control-point indications (0x80). SIM sends grade, rolling resistance
-and aerodynamic coefficients; it does not set an ERG wattage target. The generic sequence and packet
+Parameters (0x11) in SIM or Set Target Power (0x05) in ERG, with matching control-point indications (0x80). SIM sends grade, rolling resistance
+and aerodynamic coefficients; ERG sends the dynamic virtual road power. The generic sequence and packet
 layout were cross-checked against [QDomyos-Zwift's FTMS implementation](https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/ftmsbike/ftmsbike.cpp).
 Its [Wahoo implementation](https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/wahookickrsnapbike/wahookickrsnapbike.cpp)
 also uses proprietary simulation and gearing commands; those are separate from the generic FTMS path used here.
@@ -444,8 +455,7 @@ The VoxVelo Bikes jar bundles no third-party code.
 
 | Library | Version | Licence | Used for |
 |---|---|---|---|
-| [btleplug](https://github.com/deviceplug/btleplug) and its Rust dependencies, built into VoxVelo's native Bluetooth library ([`native/ble`](native/ble)) | 0.13 | [BSD-3-Clause](https://github.com/deviceplug/btleplug/blob/master/LICENSE.md); dependencies MIT or Apache-2.0 | Bluetooth LE |
-| [JmDNS](https://github.com/jmdns/jmdns) (`org.jmdns:jmdns`) | 3.6.5 | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | OpenBikeControl network discovery |
+| [VeloCore](https://github.com/michidk/velocore), native library | ABI 4 | MIT; bundled dependencies have their own licenses | Bluetooth, trainer control, sensors and OpenBikeControl |
 
 Minecraft is a trademark of Mojang AB. VoxVelo is not affiliated with Mojang or Microsoft.
 
@@ -526,3 +536,37 @@ player faced when mounting.
 
 See the [OpenBikeControl protocol](https://github.com/OpenBikeControl/openbikecontrol-protocol/blob/main/PROTOCOL.md)
 for the wire format. Actions absent from these tables are not implemented.
+
+### Developing with VeloCore
+
+VeloCore now owns Bluetooth connections, FTMS control, virtual resistance, heart rate and power protocols,
+and OpenBikeControl over BLE, TCP and mDNS. Minecraft keeps settings, device pickers, vehicle physics,
+controller action bindings, HUDs and ride exports. The Java classes named `FtmsClient`, `HeartRateClient`
+and `PowerMeterClient` are views of the native engine, so they do not open their own device connections.
+
+The mod uses VeloCore ABI 4. `velocore_revision` in `gradle.properties` pins its generated Java FFM declarations and licenses, which Gradle resolves from VeloCore's source archive. VeloCore owns binding generation and native builds. CI calls its reusable workflow at an immutable revision and packages Windows, Linux and macOS libraries for x86-64 and ARM64 into the Fitness Library jar. No separate native installation is needed for release jars.
+
+```sh
+./gradlew build
+# Consume bindings and licenses from a local VeloCore checkout explicitly.
+./gradlew build -PveloCoreDir=../velocore
+# Package libraries built by VeloCore in <os>-<arch>/<library> directories.
+./gradlew build -PveloCoreNatives=/path/to/natives
+# Also exercise simulated hardware through the native boundary.
+./gradlew build -PveloCoreNatives=/path/to/natives -PveloCoreLibrary=/absolute/path/to/libvelocore.so
+```
+
+A Java-only checkout builds without Cargo or natives, with hardware unavailable at runtime. CI and releases pass `-PrequireVeloCore=true` to require all six platform libraries. Bikes builds independently of VeloCore. Java 25 callers need `--enable-native-access=ALL-UNNAMED` in the launcher's JVM arguments.
+
+Generated Java sources compile separately from handwritten code and stay in the build directory. To update the dependency, update `velocore_revision` and the reusable workflow reference in both mod workflows. Generate bindings and build natives in VeloCore. Keep lifecycle, polling and Minecraft integration in the handwritten adapter.
+
+VeloCore currently maintains one selected device per role. Saved devices remain in the picker,
+but unused saved devices do not keep extra physical connections, and role selection does not
+fall back automatically to another saved peripheral. A selected trainer and sensors can still share
+one physical link, and a fresh power meter or strap still takes precedence over trainer values.
+These differences need review before replacing the existing released implementation.
+
+The current VeloCore App Information message advertises its default riding and menu buttons.
+It does not yet let VoxVelo advertise its registered photo, recording and camera actions. Native press
+events for those actions are wired into Minecraft, but controllers that only send advertised actions
+need that VeloCore API extension before feature parity is complete.

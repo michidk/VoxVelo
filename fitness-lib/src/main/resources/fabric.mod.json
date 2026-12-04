@@ -20,7 +20,12 @@
 			"dev.michidk.voxvelo.fitnesslib.client.FitnessClient"
 		]
 	},
-	"mixins": [{"config": "voxvelo_fitness_lib.client.mixins.json", "environment": "client"}],
+	"mixins": [
+		{
+			"config": "voxvelo_fitness_lib.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.19.5",
 		"minecraft": "~26.3",
@@ -29,18 +34,12 @@
 	},
 	"custom": {
 		"voxvelo_fitness_lib:bundled_licenses": {
-			"note": "VoxVelo's own code is MIT. This jar bundles third-party libraries under their own licences; full texts are in META-INF/licenses/.",
-			"btleplug": {
-				"artifact": "natives/*/voxvelo_ble (Rust: btleplug 0.13 and its dependencies)",
-				"license": "BSD-3-Clause AND MIT AND Apache-2.0",
-				"url": "https://github.com/deviceplug/btleplug",
-				"file": "META-INF/licenses/voxvelo_ble-THIRD-PARTY.txt"
-			},
-			"jmdns": {
-				"artifact": "org.jmdns:jmdns:3.6.3",
-				"license": "Apache-2.0",
-				"url": "https://github.com/jmdns/jmdns",
-				"file": "META-INF/licenses/JmDNS-LICENSE.txt"
+			"note": "VoxVelo and VeloCore are MIT licensed. Native dependencies retain their own licenses; full texts are in META-INF/licenses/.",
+			"velocore": {
+				"artifact": "natives/*/velocore (pinned michidk/velocore source, ABI 4)",
+				"license": "MIT",
+				"file": "META-INF/licenses/velocore-LICENSE.txt",
+				"dependencies": "META-INF/licenses/velocore-THIRD-PARTY.txt"
 			}
 		}
 	}

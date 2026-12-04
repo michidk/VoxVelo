@@ -51,3 +51,6 @@ replay_*.log
 
 logs/
 *.log
+
+# Pinned VeloCore checkout used by native CI jobs
+.velocore/

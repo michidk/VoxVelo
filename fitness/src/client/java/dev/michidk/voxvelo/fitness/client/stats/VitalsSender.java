@@ -2,7 +2,7 @@ package dev.michidk.voxvelo.fitness.client.stats;
 
 import dev.michidk.voxvelo.fitness.client.fitness.FitnessContext;
 import dev.michidk.voxvelo.fitness.network.RiderVitalsPayload;
-import dev.michidk.voxvelo.fitnesslib.client.fitness.HeartRatePreference;
+
 import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerTelemetry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
@@ -36,7 +36,7 @@ public final class VitalsSender {
 		}
 		this.sinceSent += CHECK_TICKS;
 		TrainerTelemetry telemetry = this.ctx.ftms.freshTelemetry();
-		Integer measured = HeartRatePreference.bpm(this.ctx.heartRate.freshReading(), telemetry);
+		Integer measured = dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime.get().veloCore.heartRateBpm();
 		int heartRate = measured == null ? 0 : measured;
 		int cadence = telemetry != null && telemetry.cadenceRpm() != null
 			? (int) Math.round(Math.max(0, Math.min(300, telemetry.cadenceRpm()))) : 65535;

@@ -22,8 +22,12 @@ README.md describes the features; this file is for working on the code.
   referenced from `main`; dedicated servers load without it.
 - Translations live in `<module>/src/main/resources/assets/<mod id>/lang/en_us.json`. A control's tooltip
   is its label key plus `.tip` (see `Tips.of`).
-- `native/ble/` is the Rust Bluetooth library packed into `fitness-lib`. Without `cargo` (and without
-  `-PbleNatives=<dir>`) the jar builds anyway and the mod reports Bluetooth as unavailable.
+- VeloCore ABI 4 is pinned by `velocore_revision` in `gradle.properties`. Gradle resolves generated
+  Java bindings and licenses from that immutable source archive. VeloCore owns generation and native
+  builds; CI calls its pinned reusable workflow and packages all six native libraries into `fitness-lib`.
+  Use `-PveloCoreDir=<dir>` to consume local bindings/licenses explicitly and
+  `-PveloCoreNatives=<dir>` for prebuilt platform libraries. Without natives the jar builds but hardware
+  is unavailable. CI and releases require all six libraries. Keep generated sources out of this repository.
 - Verification programs for all modules live in `src/verification/java` and run as Gradle `verify*` tasks.
 
 ## Build and check
@@ -42,7 +46,7 @@ root-owned:
 
 ```sh
 docker run --rm -e GRADLE_USER_HOME=/g -v voxelvelo-gradle:/g -v "$PWD":/workspace -w /workspace \
-  gradle:9.7.1-jdk25 gradle --no-daemon build
+  gradle:9.7.1-jdk25 ./gradlew --no-daemon build
 ```
 
 Running `spotlessApply` that way leaves source files owned by root; prefer `spotlessCheck` and fix by hand,

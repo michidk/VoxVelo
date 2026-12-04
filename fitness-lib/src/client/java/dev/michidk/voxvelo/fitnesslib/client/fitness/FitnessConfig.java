@@ -6,8 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.BluetoothDevice;
+import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerControlMode;
 import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerLimits;
-import dev.michidk.voxvelo.fitnesslib.client.ftms.VirtualShifting;
 import dev.michidk.voxvelo.fitnesslib.client.obc.ObcMode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -58,7 +58,10 @@ public final class FitnessConfig {
 	/** Seconds the grade sent to the trainer takes to follow the terrain, so a single block step is not felt. */
 	public double trainerGradeSmoothingSeconds = TrainerLimits.DEFAULT_GRADE_SMOOTHING_S;
 	public boolean virtualShiftingEnabled = true;
-	public VirtualShifting.GearRange virtualGearRange = VirtualShifting.GearRange.COMPACT;
+	public TrainerControlMode trainerControlMode = TrainerControlMode.SIM;
+	/** Ordered easiest-to-hardest ratios, shared with VeloCore. */
+	public List<Double> virtualGearRatios = defaultGearRatios("COMPACT");
+	public int virtualStartingGear = 6;
 	/** Virtual wheel circumference used with measured cadence to calculate road speed. */
 	public double trainerWheelCircumferenceM = TrainerLimits.DEFAULT_WHEEL_CIRCUMFERENCE_M;
 
@@ -137,24 +140,28 @@ public final class FitnessConfig {
 		Path file = file();
 		if (Files.isRegularFile(file)) {
 			try {
-				JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-				FitnessConfig loaded = GSON.fromJson(json, FitnessConfig.class);
-				if (loaded != null) {
-					if (!json.has("autoConnectBluetooth")) {
-						loaded.autoConnectBluetooth = loaded.autoConnectTrainer && loaded.autoConnectPowerMeter && loaded.autoConnectHeartRate;
-					}
-					if (!json.has("ridingHudVisibility") && !loaded.hudEnabled) loaded.ridingHudVisibility = HudVisibility.NEVER;
-if (!json.has("heartHudVisibility") && !loaded.heartRateHudEnabled) loaded.heartHudVisibility = HudVisibility.NEVER;
-if (!json.has("junctionHudVisibility") && !loaded.junctionHudEnabled) loaded.junctionHudVisibility = HudVisibility.NEVER;
-loaded.sanitize();
-					return loaded;
-				}
+				return fromJson(Files.readString(file));
 			} catch (Exception e) {
 				FitnessRuntime.LOGGER.warn("Could not read {}, using defaults", file, e);
 				backup(file);
 			}
 		}
 		return new FitnessConfig();
+	}
+
+	/** Decodes and validates persisted settings, including migration of old gear-range presets. */
+	public static FitnessConfig fromJson(String text) {
+		JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+		FitnessConfig loaded = GSON.fromJson(json, FitnessConfig.class);
+		if (loaded == null) throw new IllegalArgumentException("Missing settings object");
+		if (!json.has("autoConnectBluetooth"))
+			loaded.autoConnectBluetooth = loaded.autoConnectTrainer && loaded.autoConnectPowerMeter && loaded.autoConnectHeartRate;
+		if (!json.has("ridingHudVisibility") && !loaded.hudEnabled) loaded.ridingHudVisibility = HudVisibility.NEVER;
+		if (!json.has("heartHudVisibility") && !loaded.heartRateHudEnabled) loaded.heartHudVisibility = HudVisibility.NEVER;
+		if (!json.has("junctionHudVisibility") && !loaded.junctionHudEnabled) loaded.junctionHudVisibility = HudVisibility.NEVER;
+		if (!json.has("virtualGearRatios")) loaded.virtualGearRatios = defaultGearRatios(json.has("virtualGearRange") && !json.get("virtualGearRange").isJsonNull() ? json.get("virtualGearRange").getAsString() : "COMPACT");
+		loaded.sanitize();
+		return loaded;
 	}
 
 	/** Keeps an unreadable file next to the defaults that are about to replace it, so hand edits are not lost. */
@@ -196,7 +203,8 @@ loaded.sanitize();
 			TrainerLimits.MIN_INTENSITY, TrainerLimits.MAX_INTENSITY, TrainerLimits.DEFAULT_INTENSITY);
 		this.trainerGradeSmoothingSeconds = clamp(this.trainerGradeSmoothingSeconds,
 			TrainerLimits.MIN_GRADE_SMOOTHING_S, TrainerLimits.MAX_GRADE_SMOOTHING_S, TrainerLimits.DEFAULT_GRADE_SMOOTHING_S);
-		if (this.virtualGearRange == null) this.virtualGearRange = VirtualShifting.GearRange.COMPACT;
+		if (this.trainerControlMode == null) this.trainerControlMode = TrainerControlMode.SIM;
+		validateGears(this.virtualGearRatios, this.virtualStartingGear);
 		this.trainerWheelCircumferenceM = clamp(this.trainerWheelCircumferenceM,
 			TrainerLimits.MIN_WHEEL_CIRCUMFERENCE_M, TrainerLimits.MAX_WHEEL_CIRCUMFERENCE_M, TrainerLimits.DEFAULT_WHEEL_CIRCUMFERENCE_M);
 		this.roadBlocks = sanitizeBlocks(this.roadBlocks);
@@ -218,6 +226,31 @@ loaded.sanitize();
 			}
 		}
 		return new ArrayList<>(clean);
+	}
+
+	/** Rejects invalid lists rather than sorting, dropping or silently changing a rider's gears. */
+	public static void validateGears(List<Double> ratios, int startingGear) {
+		if (ratios == null || ratios.isEmpty() || ratios.size() > 64 || startingGear < 1 || startingGear > ratios.size())
+			throw new IllegalArgumentException("Invalid gear count or starting gear");
+		double previous = 0;
+		for (Double ratio : ratios) {
+			if (ratio == null || !Double.isFinite(ratio) || ratio < 0.1 || ratio > 100 || ratio <= previous)
+				throw new IllegalArgumentException("Ratios must increase and be finite values in 0.1..100");
+			previous = ratio;
+		}
+	}
+
+	/** Preserves the former twelve-gear presets when migrating old files. New files store explicit ratios. */
+	private static List<Double> defaultGearRatios(String range) {
+		double[] bounds = switch (range) {
+			case "STANDARD" -> new double[] {.75, 5.49};
+			case "WIDE" -> new double[] {.5, 6.5};
+			case "ONE_BY" -> new double[] {2.2, 4.2};
+			default -> new double[] {1, 4};
+		};
+		List<Double> ratios = new ArrayList<>();
+		for (int gear = 0; gear < 12; gear++) ratios.add(bounds[0] * Math.pow(bounds[1] / bounds[0], gear / 11.0));
+		return ratios;
 	}
 
 	private static double clamp(double value, double min, double max, double fallback) {

@@ -42,8 +42,13 @@ public final class SettingsList extends OptionsList {
 	 * row is as high as the text first is, so text that later grows longer is cut off rather than overlapping.
 	 */
 	public void addText(Supplier<Component> text, int color) {
+		this.addText(text, color, 1);
+	}
+
+	/** Reserves room for live feedback that may grow after a trainer connects or rejects a setting. */
+	public void addText(Supplier<Component> text, int color, int minimumLines) {
 		Component first = text.get();
-		int lines = first == null ? 1 : Math.max(1, this.minecraft.font.split(first, WIDTH).size());
+		int lines = Math.max(minimumLines, first == null ? 1 : this.minecraft.font.split(first, WIDTH).size());
 		this.addEntry(new Row(List.of(), (graphics, font, left, top) -> {
 			Component current = text.get();
 			if (current == null) {

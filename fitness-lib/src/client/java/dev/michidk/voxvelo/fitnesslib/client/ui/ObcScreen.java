@@ -99,7 +99,7 @@ this.section("discovery" );
 	/** Why network discovery cannot work, or else how this page works. */
 	private @Nullable Component hint() {
 		if (this.ctx.obc.isConnected()) return null;
-		if (this.ctx.obc.mdns().failed() && this.ctx.config.obcMode.network()) {
+		if (this.ctx.obc.discoveryFailed() && this.ctx.config.obcMode.network()) {
 			return Component.translatable("voxvelo_fitness_lib.obc.network_unavailable").withColor(ERROR & 0xFFFFFF);
 		}
 		return Component.translatable("voxvelo_fitness_lib.obc.hint");
