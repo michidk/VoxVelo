@@ -10,69 +10,62 @@ loom {
 		"voxvelo_fitness_lib" { sourceSet sourceSets.main; sourceSet sourceSets.client }
 	}
 }
-// Checked-in jextract output is compiled separately so generated restricted FFM calls
-// do not weaken linting of handwritten code or require generators during mod builds.
+// VeloCore owns generated bindings and native builds. Resolve its immutable source archive.
+repositories {
+	ivy {
+		name = 'VeloCore'
+		url = 'https://github.com/michidk/velocore/archive/'
+		patternLayout { artifact '[revision].[ext]' }
+		metadataSources { artifact() }
+		content { includeModule 'dev.velocore', 'source' }
+	}
+}
+configurations {
+	veloCoreSources {
+		canBeConsumed = false
+		canBeResolved = true
+		transitive = false
+	}
+}
+dependencies { veloCoreSources "dev.velocore:source:${project.velocore_revision}@zip" }
+def externalSource = providers.gradleProperty('veloCoreDir').map { rootProject.file(it) }
+def unpackVeloCore = tasks.register('unpackVeloCore', Sync) {
+	into layout.buildDirectory.dir('dependencies/velocore')
+	if (externalSource.present) {
+		from(externalSource) { include 'bindings/java/**', 'LICENSE', 'THIRD-PARTY.txt' }
+	} else {
+		from({ zipTree(configurations.veloCoreSources.singleFile) }) {
+			include '*/bindings/java/**', '*/LICENSE', '*/THIRD-PARTY.txt'
+			eachFile { path = path.substring(path.indexOf('/') + 1) }
+			includeEmptyDirs = false
+		}
+	}
+}
 sourceSets {
-	veloCoreBindings { java.srcDirs = ['src/client/generated/java'] }
+	veloCoreBindings { java.srcDir(unpackVeloCore.map { it.destinationDir.toPath().resolve('bindings/java').toFile() }) }
 }
 sourceSets.client.compileClasspath += sourceSets.veloCoreBindings.output
 sourceSets.client.runtimeClasspath += sourceSets.veloCoreBindings.output
 sourceSets.client.output.dir([builtBy: tasks.named('veloCoreBindingsClasses')], sourceSets.veloCoreBindings.output.classesDirs)
 
-// VeloCore is pinned by velocore_revision. Local development may use a sibling checkout.
-// Prebuilt libraries use natives/<os>-<arch>/<file> inside the jar.
-def veloCoreDir = providers.gradleProperty('veloCoreDir').map { rootProject.file(it) }
-	.orElse(rootProject.layout.projectDirectory.dir('../velocore').asFile)
 def prebuiltNatives = providers.gradleProperty('veloCoreNatives')
-def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
-def platform = osName.contains('mac') ? 'macos' : osName.contains('win') ? 'windows' : 'linux'
-def cpu = System.getProperty('os.arch').toLowerCase(Locale.ROOT) in ['aarch64', 'arm64'] ? 'aarch64' : 'x86_64'
-def libraryName = platform == 'windows' ? 'velocore.dll' : platform == 'macos' ? 'libvelocore.dylib' : 'libvelocore.so'
-def cargoAvailable = {
-	try { return ['cargo', '--version'].execute().waitFor() == 0 } catch (IOException ignored) { return false }
-}
-def localSource = { veloCoreDir.get().toPath().resolve('Cargo.toml').toFile().isFile() && cargoAvailable() }
-def cargoBuildVeloCore = tasks.register('cargoBuildVeloCore', Exec) {
-	description = 'Builds the external VeloCore library for this machine.'
-	workingDir veloCoreDir
-	commandLine 'cargo', 'build', '--locked', '--release', '-p', 'velocore-ffi'
-	inputs.files(provider { fileTree(veloCoreDir.get()) { include '**/*.rs', '**/Cargo.toml', 'Cargo.lock', '.cargo/config.toml' } })
-	onlyIf { localSource() }
-}
-def veloCoreNatives = tasks.register('veloCoreNatives', Sync) {
-	into layout.buildDirectory.dir('generated/veloCoreNatives')
-	if (prebuiltNatives.present) {
-		from(prebuiltNatives.map { rootProject.file(it) })
-	} else {
-		dependsOn cargoBuildVeloCore
-		// Cargo metadata respects the environment and workspace config. Never override the shared target directory.
-		from(provider {
-			if (!localSource()) return []
-			def metadata = ['cargo', 'metadata', '--no-deps', '--format-version', '1'].execute(null, veloCoreDir.get())
-			def output = metadata.text
-			if (metadata.waitFor() != 0) throw new GradleException('Cannot locate VeloCore cargo output')
-			def target = new groovy.json.JsonSlurper().parseText(output).target_directory
-			return new File(target, "release/${libraryName}")
-		}) { into "${platform}-${cpu}" }
-	}
-}
+def nativeDirectory = prebuiltNatives.map { rootProject.file(it) }
 def requireAllNatives = providers.gradleProperty('requireVeloCore').isPresent()
 def requiredNative = requireAllNatives || prebuiltNatives.present
 def validateVeloCore = tasks.register('validateVeloCore') {
-	dependsOn veloCoreNatives
-	def staged = layout.buildDirectory.dir('generated/veloCoreNatives')
-	inputs.files(staged)
+	def staged = nativeDirectory.orNull
+	inputs.files(staged == null ? [] : staged)
 	doLast {
-		def libraries = staged.get().asFile.listFiles()?.any { folder ->
+		def libraries = staged?.listFiles()?.any { folder ->
 			folder.isDirectory() && folder.listFiles()?.any { it.name in ['velocore.dll', 'libvelocore.so', 'libvelocore.dylib'] && it.length() > 0 }
 		} ?: false
 		if (!libraries && requiredNative)
-			throw new GradleException('VeloCore natives missing. Pass -PveloCoreNatives=<dir> or build the sibling velocore project.')
-		if (!libraries) logger.warn('No VeloCore natives: hardware is unavailable in this jar. Supply -PveloCoreNatives=<dir> or a local VeloCore checkout for hardware support.')
+			throw new GradleException('VeloCore natives missing. Pass -PveloCoreNatives=<dir> containing libraries built by VeloCore.')
+		if (!libraries) logger.warn('No VeloCore natives: hardware is unavailable in this jar. Supply -PveloCoreNatives=<dir> for hardware support.')
 		if (requireAllNatives) {
 			for (os in ['windows', 'linux', 'macos']) for (arch in ['x86_64', 'aarch64']) {
 				def name = os == 'windows' ? 'velocore.dll' : os == 'macos' ? 'libvelocore.dylib' : 'libvelocore.so'
-				if (!new File(staged.get().asFile, "${os}-${arch}/${name}").isFile())
+				if (!new File(staged, "${os}-${arch}/${name}").isFile())
 					throw new GradleException("Missing VeloCore release native: ${os}-${arch}/${name}")
 			}
 		}
@@ -80,7 +73,10 @@ def validateVeloCore = tasks.register('validateVeloCore') {
 	}
 }
 
-processClientResources { dependsOn validateVeloCore; from(veloCoreNatives) { into 'natives' } }
+processClientResources {
+	dependsOn validateVeloCore
+	if (prebuiltNatives.present) from(nativeDirectory) { into 'natives' }
+}
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -88,6 +84,12 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 processResources {
+	from(unpackVeloCore) {
+		include 'LICENSE', 'THIRD-PARTY.txt'
+		into 'META-INF/licenses'
+		rename { "velocore-${it}" }
+		rename 'velocore-LICENSE', 'velocore-LICENSE.txt'
+	}
 	def modVersion = project.version
 	inputs.property "version", modVersion
 	filesMatching("fabric.mod.json") { expand "version": modVersion }

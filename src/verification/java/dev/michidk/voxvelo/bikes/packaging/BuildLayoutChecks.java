@@ -22,7 +22,11 @@ public final class BuildLayoutChecks {
 			checkSources(adapter, "fitness/src/main/java", core, fitness);
 			checkSources(adapter, "fitness/src/client/java", core, fitness);
 			checkSources(fitness, "fitness-lib/src/client/java", core, adapter);
-			checkSources(fitness, "fitness-lib/src/client/generated/java", core, adapter);
+			for (String type : new String[] {"VeloCoreNative", "VeloCoreNative$shared", "VcEngineOptions", "VcGearConfig", "VcRide", "VcRoleStatus", "VcSettings", "VcSnapshot"}) {
+				String entry = "dev/velocore/ffi/" + type + ".class";
+				require(fitness.getEntry(entry) != null, "Missing VeloCore binding: " + entry);
+				require(core.getEntry(entry) == null && adapter.getEntry(entry) == null, "VeloCore bindings belong to Fitness Library");
+			}
 			require(fitness.getEntry("META-INF/licenses/velocore-LICENSE.txt") != null, "VeloCore license is packaged");
 			require(fitness.getEntry("META-INF/licenses/velocore-THIRD-PARTY.txt") != null, "VeloCore dependency licenses are packaged");
 			checkBoundary(core, "dev/michidk/voxvelo/fitness/", "dev/michidk/voxvelo/fitnesslib/", "org/jmdns/");

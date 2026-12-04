@@ -544,23 +544,21 @@ and OpenBikeControl over BLE, TCP and mDNS. Minecraft keeps settings, device pic
 controller action bindings, HUDs and ride exports. The Java classes named `FtmsClient`, `HeartRateClient`
 and `PowerMeterClient` are views of the native engine, so they do not open their own device connections.
 
-The mod uses VeloCore ABI 4. `velocore_revision` in `gradle.properties` pins the library and its generated Java FFM declarations. CI builds that exact source for Windows, Linux and macOS on x86-64 and ARM64, verifies the checked-in bindings and license notices, and packages all six native libraries into the Fitness Library jar. No separate native installation is needed for release jars.
-
-For local development, the build finds a sibling `../velocore` checkout when Cargo is available:
+The mod uses VeloCore ABI 4. `velocore_revision` in `gradle.properties` pins its generated Java FFM declarations and licenses, which Gradle resolves from VeloCore's source archive. VeloCore owns binding generation and native builds. CI calls its reusable workflow at an immutable revision and packages Windows, Linux and macOS libraries for x86-64 and ARM64 into the Fitness Library jar. No separate native installation is needed for release jars.
 
 ```sh
 ./gradlew build
-# Override the external source location.
-./gradlew build -PveloCoreDir=/path/to/velocore
-# Package prebuilt libraries in <os>-<arch>/<library> directories.
+# Consume bindings and licenses from a local VeloCore checkout explicitly.
+./gradlew build -PveloCoreDir=../velocore
+# Package libraries built by VeloCore in <os>-<arch>/<library> directories.
 ./gradlew build -PveloCoreNatives=/path/to/natives
-# Exercise the mod binding against VeloCore's simulated hardware.
-./gradlew build -PveloCoreLibrary=/absolute/path/to/libvelocore.so
+# Also exercise simulated hardware through the native boundary.
+./gradlew build -PveloCoreNatives=/path/to/natives -PveloCoreLibrary=/absolute/path/to/libvelocore.so
 ```
 
-A Java-only checkout can build without Cargo or natives, with hardware unavailable at runtime. CI and releases pass `-PrequireVeloCore=true` to require all six platform libraries. Bikes builds independently of VeloCore. Java 25 callers need native access enabled; add `--enable-native-access=ALL-UNNAMED` to the launcher's JVM arguments.
+A Java-only checkout builds without Cargo or natives, with hardware unavailable at runtime. CI and releases pass `-PrequireVeloCore=true` to require all six platform libraries. Bikes builds independently of VeloCore. Java 25 callers need `--enable-native-access=ALL-UNNAMED` in the launcher's JVM arguments.
 
-Generated Java sources live in `fitness-lib/src/client/generated/java` and compile separately from handwritten code. To update the dependency, update `velocore_revision`, copy `bindings/java` from that exact VeloCore checkout into the generated directory, and refresh `velocore-LICENSE.txt` and `velocore-THIRD-PARTY.txt`. CI rejects differences against the pinned source. Keep lifecycle, polling and Minecraft integration in the handwritten adapter.
+Generated Java sources compile separately from handwritten code and stay in the build directory. To update the dependency, update `velocore_revision` and the reusable workflow reference in both mod workflows. Generate bindings and build natives in VeloCore. Keep lifecycle, polling and Minecraft integration in the handwritten adapter.
 
 VeloCore currently maintains one selected device per role. Saved devices remain in the picker,
 but unused saved devices do not keep extra physical connections, and role selection does not

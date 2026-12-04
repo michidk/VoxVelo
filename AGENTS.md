@@ -22,9 +22,12 @@ README.md describes the features; this file is for working on the code.
   referenced from `main`; dedicated servers load without it.
 - Translations live in `<module>/src/main/resources/assets/<mod id>/lang/en_us.json`. A control's tooltip
   is its label key plus `.tip` (see `Tips.of`).
-- VeloCore ABI 4 is pinned by `velocore_revision` in `gradle.properties` and packed into `fitness-lib`. CI builds all six native platforms from that revision and checks generated Java bindings and licenses. Local builds find `../velocore`. Override with
-  `-PveloCoreDir=<dir>` or use `-PveloCoreNatives=<dir>` for prebuilt platform libraries. Without
-  either, the jar builds and hardware is unavailable. CI and release builds require all six native libraries. Generated bindings in `fitness-lib/src/client/generated/java` must match the pinned VeloCore `bindings/java` and are excluded from Spotless.
+- VeloCore ABI 4 is pinned by `velocore_revision` in `gradle.properties`. Gradle resolves generated
+  Java bindings and licenses from that immutable source archive. VeloCore owns generation and native
+  builds; CI calls its pinned reusable workflow and packages all six native libraries into `fitness-lib`.
+  Use `-PveloCoreDir=<dir>` to consume local bindings/licenses explicitly and
+  `-PveloCoreNatives=<dir>` for prebuilt platform libraries. Without natives the jar builds but hardware
+  is unavailable. CI and releases require all six libraries. Keep generated sources out of this repository.
 - Verification programs for all modules live in `src/verification/java` and run as Gradle `verify*` tasks.
 
 ## Build and check
