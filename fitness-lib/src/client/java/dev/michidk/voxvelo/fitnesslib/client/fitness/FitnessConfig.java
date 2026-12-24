@@ -159,9 +159,15 @@ public final class FitnessConfig {
 		if (!json.has("ridingHudVisibility") && !loaded.hudEnabled) loaded.ridingHudVisibility = HudVisibility.NEVER;
 		if (!json.has("heartHudVisibility") && !loaded.heartRateHudEnabled) loaded.heartHudVisibility = HudVisibility.NEVER;
 		if (!json.has("junctionHudVisibility") && !loaded.junctionHudEnabled) loaded.junctionHudVisibility = HudVisibility.NEVER;
-		if (!json.has("virtualGearRatios")) loaded.virtualGearRatios = defaultGearRatios(json.has("virtualGearRange") && !json.get("virtualGearRange").isJsonNull() ? json.get("virtualGearRange").getAsString() : "COMPACT");
+		loaded.migrateGears(json);
 		loaded.sanitize();
 		return loaded;
+	}
+
+	private void migrateGears(JsonObject json) {
+		if (json.has("virtualGearRatios")) return;
+		var range = json.get("virtualGearRange");
+		this.virtualGearRatios = defaultGearRatios(range == null || range.isJsonNull() ? "COMPACT" : range.getAsString());
 	}
 
 	/** Keeps an unreadable file next to the defaults that are about to replace it, so hand edits are not lost. */
