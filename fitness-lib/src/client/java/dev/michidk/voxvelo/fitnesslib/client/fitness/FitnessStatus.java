@@ -5,7 +5,7 @@ import dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.ConnectionState;
 import dev.michidk.voxvelo.fitnesslib.client.bluetooth.DeviceClient;
 import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerTelemetry;
-import dev.michidk.voxvelo.fitnesslib.client.powermeter.PowerMeterReading;
+
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
@@ -16,6 +16,23 @@ public final class FitnessStatus {
 
 	public static Component trainerStatus(FitnessRuntime ctx) {
 		return deviceStatus("voxvelo_fitness_lib.config.trainer", "voxvelo_fitness_lib.config.trainer.none", ctx.ftms, ctx.config.preferredTrainerName);
+	}
+
+	/** Shows acknowledged control separately from a saved selection, with actionable capability feedback. */
+	public static Component trainerControlStatus(FitnessRuntime ctx) {
+		String raw = ctx.veloCore.diagnostics();
+		if (raw == null || raw.equals("null")) return Component.translatable("voxvelo_fitness_lib.control.waiting");
+		var state = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+		if (!state.get("selected_mode").getAsString().equalsIgnoreCase(ctx.config.trainerControlMode.name()))
+			return Component.translatable("voxvelo_fitness_lib.control.checking");
+		String support = state.get("support").getAsString();
+		if (support.equals("initialising")) return Component.translatable("voxvelo_fitness_lib.control.checking");
+		if (support.equals("unsupported")) return Component.translatable("voxvelo_fitness_lib.control.unsupported", ctx.config.trainerControlMode.label());
+		if (!state.get("active_mode").isJsonNull()) {
+			String key = state.get("owner").getAsString().equals("workout") ? "workout" : "active";
+			return Component.translatable("voxvelo_fitness_lib.control." + key, state.get("active_mode").getAsString().toUpperCase(Locale.ROOT));
+		}
+		return Component.translatable("voxvelo_fitness_lib.control.ready");
 	}
 
 	public static Component obcStatus(FitnessRuntime ctx) {
@@ -44,9 +61,9 @@ public final class FitnessStatus {
 
 	public static Component telemetryLine(FitnessRuntime ctx) {
 		TrainerTelemetry telemetry = ctx.ftms.freshTelemetry();
-		PowerMeterReading meter = ctx.powerMeter.freshReading();
-		Integer power = PowerPreference.watts(meter, telemetry);
-		Integer heartRate = HeartRatePreference.bpm(ctx.heartRate.freshReading(), telemetry);
+
+		Integer power = ctx.veloCore.powerWatts();
+		Integer heartRate = ctx.veloCore.heartRateBpm();
 		if (telemetry == null && power == null && heartRate == null) {
 			return Component.translatable("voxvelo_fitness_lib.config.telemetry", "--", "--", "--");
 		}

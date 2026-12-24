@@ -1,11 +1,9 @@
 package dev.michidk.voxvelo.fitness.client.fitness;
 
-import dev.michidk.voxvelo.bikes.bike.BikeControlState;
 import dev.michidk.voxvelo.bikes.bike.BikeEntity;
 import dev.michidk.voxvelo.bikes.client.input.BikeInputSource;
 import dev.michidk.voxvelo.bikes.client.input.ControlChannel;
 import dev.michidk.voxvelo.fitnesslib.api.*;
-import dev.michidk.voxvelo.fitnesslib.client.ftms.VirtualShifting;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.minecraft.client.player.LocalPlayer;
@@ -54,8 +52,8 @@ public final class BicycleFitnessAdapter implements VehicleAdapter, BikeInputSou
 				bike.params().rolling(bike.getSurface()),
 				bike.getBikeType().params().bikeMass() + ctx.core.config.riderMassKg,
 				bike.params().dragArea(),
-				VirtualShifting.ratio(bike.getGear(), ctx.config.virtualGearRange),
-				bike.getGear() + "/" + BikeControlState.MAX_GEAR);
+				0.0,
+				dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime.get().veloCore.gear() + "/" + ctx.config.virtualGearRatios.size());
 	}
 
 	@Override

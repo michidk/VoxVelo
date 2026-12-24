@@ -2,7 +2,7 @@ package dev.michidk.voxvelo.fitnesslib.client.hud;
 
 import dev.michidk.voxvelo.fitnesslib.api.VehicleTelemetry;
 import dev.michidk.voxvelo.fitnesslib.client.FitnessRuntime;
-import dev.michidk.voxvelo.fitnesslib.client.fitness.HeartRatePreference;
+
 import dev.michidk.voxvelo.fitnesslib.client.ftms.TrainerTelemetry;
 import java.util.Arrays;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
@@ -44,7 +44,7 @@ if (!this.ctx.config.heartHudVisibility.visible(bike != null)) {
 			this.reset(this.ctx.vehicleIdentity());
 		}
 		TrainerTelemetry telemetry = this.ctx.ftms.freshTelemetry();
-		Integer measured = HeartRatePreference.bpm(this.ctx.heartRate.freshReading(), telemetry);
+		Integer measured = this.ctx.veloCore.heartRateBpm();
 		int bpm = measured == null ? 0 : measured;
 		double grade = bike == null ? 0 : bike.gradient();
 		long second = System.nanoTime() / 1_000_000_000L;

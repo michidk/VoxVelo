@@ -72,12 +72,6 @@ sourceSets {
 	}
 }
 
-tasks.register('verifyVirtualShifting', JavaExec) {
-	dependsOn verificationClasses
-	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.ftms.VirtualShiftingChecks'
-}
-tasks.named('check') { dependsOn 'verifyVirtualShifting' }
 
 tasks.register('verifyTracks', JavaExec) {
 	dependsOn verificationClasses
@@ -107,12 +101,6 @@ tasks.register('verifyBikeRideDistance', JavaExec) {
 }
 tasks.named('check') { dependsOn 'verifyBikeRideDistance' }
 
-tasks.register('verifyPowerMeter', JavaExec) {
-	dependsOn verificationClasses
-	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.powermeter.PowerMeterChecks'
-}
-tasks.named('check') { dependsOn 'verifyPowerMeter' }
 
 tasks.register('verifyInput', JavaExec) {
 	dependsOn verificationClasses
@@ -121,12 +109,6 @@ tasks.register('verifyInput', JavaExec) {
 }
 tasks.named('check') { dependsOn 'verifyInput' }
 
-tasks.register('verifyHeartRate', JavaExec) {
-	dependsOn verificationClasses
-	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.heartrate.HeartRateChecks'
-}
-tasks.named('check') { dependsOn 'verifyHeartRate' }
 
 tasks.register('verifyBikeRiderState', JavaExec) {
 	dependsOn verificationClasses
@@ -160,14 +142,6 @@ tasks.register('verifyRides', JavaExec) {
 }
 tasks.named('check') { dependsOn 'verifyRides' }
 
-tasks.register('verifyConnections', JavaExec) {
-	dependsOn verificationClasses
-	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.bluetooth.ConnectionChecks'
-	// Minecraft's logging configuration writes logs relative to the working directory.
-	workingDir = layout.buildDirectory.get().asFile
-}
-tasks.named('check') { dependsOn 'verifyConnections' }
 
 tasks.register('verifyObcMenus', JavaExec) {
 	dependsOn verificationClasses
@@ -177,12 +151,6 @@ tasks.register('verifyObcMenus', JavaExec) {
 }
 tasks.named('check') { dependsOn 'verifyObcMenus' }
 
-tasks.register('verifyObcStream', JavaExec) {
-	dependsOn verificationClasses
-	classpath = sourceSets.verification.runtimeClasspath
-	mainClass = 'dev.michidk.voxvelo.fitnesslib.client.obc.ObcStreamChecks'
-}
-tasks.named('check') { dependsOn 'verifyObcStream' }
 
 tasks.register('verifyRideSession', JavaExec) {
 	dependsOn verificationClasses
@@ -204,7 +172,9 @@ tasks.register('verifyBuildLayout', JavaExec) {
 	args project(':fitness').layout.buildDirectory.file("libs/voxvelo-fitness-${project.mod_version}.jar").get().asFile,
 		project(':bikes').layout.buildDirectory.file("libs/${project.archives_base_name}-bikes-${project.mod_version}.jar").get().asFile,
 		project(':fitness-lib').layout.buildDirectory.file("libs/voxvelo-fitness-lib-${project.mod_version}.jar").get().asFile
-	systemProperty 'voxvelo_fitness_lib.requiredNatives', providers.gradleProperty('requiredBleNatives').getOrElse('')
+	def allNativePlatforms = 'windows-x86_64,windows-aarch64,linux-x86_64,linux-aarch64,macos-x86_64,macos-aarch64'
+	systemProperty 'voxvelo_fitness_lib.requiredNatives', providers.gradleProperty('requiredVeloCoreNatives')
+		.getOrElse(providers.gradleProperty('requireVeloCore').isPresent() ? allNativePlatforms : '')
 }
 tasks.named('check') { dependsOn 'verifyBuildLayout' }
 
@@ -255,3 +225,20 @@ tasks.register('verifyMountRecording', JavaExec) {
 	mainClass = 'dev.michidk.voxvelo.fitness.client.ride.MountRecordingChecks'
 }
 tasks.named('check') { dependsOn 'verifyMountRecording' }
+
+// Always exercise the Java/C boundary with the simulated backend when a local native is supplied.
+def veloCoreLibrary = providers.gradleProperty('veloCoreLibrary')
+def nativeCheckEnabled = veloCoreLibrary.isPresent()
+['verifyVeloCore', 'verifyBundledVeloCore'].each { taskName ->
+	tasks.register(taskName, JavaExec) {
+		dependsOn verificationClasses
+		classpath = sourceSets.verification.runtimeClasspath
+		mainClass = 'dev.michidk.voxvelo.fitnesslib.client.velocore.VeloCoreChecks'
+		jvmArgs '--enable-native-access=ALL-UNNAMED'
+		if (nativeCheckEnabled && taskName == 'verifyVeloCore') {
+			systemProperty 'voxvelo.velocore.library', veloCoreLibrary.get()
+		}
+		onlyIf { nativeCheckEnabled }
+	}
+	tasks.named('check') { dependsOn taskName }
+}

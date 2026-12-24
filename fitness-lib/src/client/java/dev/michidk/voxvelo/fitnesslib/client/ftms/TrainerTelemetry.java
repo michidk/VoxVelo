@@ -18,15 +18,4 @@ public record TrainerTelemetry(
 		return nowMillis - this.receivedAtMillis <= STALE_AFTER_MILLIS;
 	}
 
-	/** Merges new data over old; fields a notification omits keep their last known value. */
-	public static TrainerTelemetry merge(@Nullable TrainerTelemetry previous, IndoorBikeData data, long nowMillis) {
-		return new TrainerTelemetry(
-			nowMillis,
-			data.powerWatts() != null ? Math.max(0, data.powerWatts()) : previous != null ? previous.powerWatts() : 0,
-			data.cadenceRpm() != null ? data.cadenceRpm() : previous != null ? previous.cadenceRpm() : null,
-			data.speedKmh() != null ? data.speedKmh() : previous != null ? previous.speedKmh() : null,
-			data.resistanceLevel() != null ? data.resistanceLevel() : previous != null ? previous.resistanceLevel() : null,
-			data.heartRate() != null ? data.heartRate() : previous != null ? previous.heartRate() : null
-		);
-	}
 }
